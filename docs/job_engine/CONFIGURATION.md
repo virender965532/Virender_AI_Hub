@@ -115,7 +115,7 @@ machine that should not run it (e.g. a local dev box).
 | Variable | Default | Effect |
 |---|---|---|
 | `JOB_MAIL_THRESHOLD_SCORE` | unset (off) | Mail jobs whose match score is above this |
-| `JOB_MAIL_TO` | `virenderfullstack@gmail.com` | Recipient |
+| `JOB_MAIL_TO` | `virenderfullstack@gmail.com` | Recipient(s): comma list (`a@x.com,b@y.com`) or JSON array (`["a@x.com","b@y.com"]`); each gets its own copy |
 | `EMAIL_SENDER` / `EMAIL_PASSWORD` | — | SMTP login and From address; for Gmail an App Password. No email is sent if missing |
 | `SMTP_HOST` / `SMTP_PORT` | `smtp.gmail.com` / `587` | SMTP server; port 465 uses implicit TLS, others STARTTLS |
 

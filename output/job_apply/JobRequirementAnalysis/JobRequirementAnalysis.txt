@@ -1,64 +1,68 @@
-## Job Breakdown for Senior JavaScript Full Stack Developer at TECEZE
+### Job Breakdown: Python Developer (Cloud + AI + React.js) at Info Origin Inc.
 
-### Key Responsibilities
-1. **Full Stack Development**: Design and develop complex applications using JavaScript, focusing on both frontend and backend.
-2. **Framework Utilization**: Implement features using Next.js (with emphasis on the App Router) and React to build user-friendly interfaces.
-3. **Database Management**: Utilize PostgreSQL for data storage and management which includes writing advanced SQL queries.
-4. **Cloud Services**: Leverage AWS Services for application deployment, including but not limited to AWS Lambda, SQS, and S3.
-5. **Debugging and Troubleshooting**: Conduct practical debugging and troubleshooting on AWS environments and applications.
-6. **AI Tools Integration**: Use AI coding tools such as GitHub Copilot to enhance productivity and streamline development processes.
-7. **Performance Optimization**: Ensure applications are scalable and optimized for performance, focusing on both server-side and client-side efficiency.
+#### Key Responsibilities:
+1. **Application Development**: 
+   - Build scalable and high-performance applications using Python and React.js.
+2. **Cloud Solutions**: 
+   - Develop cloud-native applications on platforms like AWS, Azure, or GCP.
+3. **API Development**: 
+   - Design and integrate REST APIs and microservices.
+4. **AI Integration**: 
+   - Contribute to developing AI-powered applications, including Generative AI applications.
+5. **Collaboration**: 
+   - Work closely with engineering, cloud, and AI teams to ensure cohesive integration and functionality across platforms.
 
-### Required Skills
+#### Required Skills:
 
-#### Hard Skills
-- **JavaScript Expertise**: Strong experience in JavaScript and full-stack development.
-- **Frameworks**: Advanced knowledge of Next.js and React.
-- **TypeScript**: Proficiency in TypeScript for robust type challenges.
-- **Database Skills**: Strong experience with PostgreSQL including SQL query-writing and optimization.
-- **AWS Proficiency**: Hands-on experience with multiple AWS services, particularly AWS Lambda, SQS, S3, and EventBridge.
-  
-#### Soft Skills
-- **Problem-Solving**: Strong analytical and troubleshooting skills.
-- **Communication**: Ability to work effectively in a remote team and communicate technical concepts clearly.
-- **Collaboration**: Experience in mentoring junior developers and collaborating with cross-functional teams.
+**Hard Skills:**
+- **Programming**: Proficient in Python development.
+- **Front-End Frameworks**: Experience with React.js, JavaScript, HTML, and CSS.
+- **API & Microservices**: Knowledge in developing REST APIs and microservices architectures.
+- **Cloud Platforms**: Expertise in AWS, Azure, or GCP for cloud-native development.
+- **AI/ML Knowledge**: Familiarity with AI/ML concepts and frameworks. 
 
-### Seniority Level
-- **Experience Required**: 6 to 10 years.
+**Soft Skills:**
+- **Collaboration**: Ability to work effectively in cross-functional teams.
+- **Problem-Solving**: Aptitude for identifying and resolving technical issues.
+- **Adaptability**: Willingness to learn and adapt to new technologies.
+- **Communication**: Strong verbal and written communication skills to articulate ideas effectively.
 
-### Mandatory vs Nice-to-Have Qualifications
+#### Seniority Level:
+- **Mid-Senior Level**: The position requires 5+ years of experience, indicating a need for advanced skill levels and the ability to independently manage tasks.
 
-#### Mandatory Qualifications
-- Strong JavaScript full-stack development experience.
-- Proficiency in Next.js, React, TypeScript, and PostgreSQL.
-- Practical experience with AWS services.
-  
-#### Nice-to-Have Qualifications
-- Experience with Next.js Server Actions and Route Handlers.
-- Familiarity with NestJS or Fastify.
-- Knowledge of Databricks for data processing.
-- Experience testing frameworks like Vitest or Jest.
-- Familiarity with AI coding tools like GitHub Copilot.
+#### Mandatory Qualifications:
+- 5+ years of experience in Python development.
+- Proficiency in React.js and associated web technologies.
+- Experience with cloud platforms such as AWS, Azure, or GCP.
+- Knowledge of REST APIs and Microservices.
 
-### Suggested Interview Topics
-1. **Technical Proficiency**:
-   - Discussion on past projects using Next.js and React.
-   - Deep dive into PostgreSQL usage, including complex queries and optimizations.
-   - Practical scenarios testing AWS experience, such as deployment strategies or troubleshooting examples.
+#### Nice-to-Have Qualifications:
+- Familiarity with frameworks like TensorFlow, PyTorch, and Scikit-Learn for AI/ML applications.
+- Experience with containerization and orchestration tools such as Docker and Kubernetes.
+- Understanding of CI/CD processes.
+- Background in Full-Stack development using Python and React.js.
+- Knowledge of Generative AI and Large Language Models (LLMs).
 
-2. **Hands-on Coding**:
-   - Live coding session focused on building a small feature using Next.js or React.
-   - Problem-solving exercises related to database queries or AWS functionalities.
+#### Suggested Interview Topics:
+1. **Technical Assessment**:
+   - Solve coding problems or design challenges related to Python development.
+   - Discuss previous projects involving cloud-native applications.
+   - Explain REST API and microservices architecture and demonstrate through examples.
 
-3. **Experience with Tools**:
-   - Discuss familiarity and experience using AI coding tools like GitHub Copilot.
-   - Explore testing approaches using Vitest or Jest.
+2. **AI/ML Experience**:
+   - Describe any projects involving AI/ML and the technologies used.
+   - Discuss issues faced in integration of AI into applications.
 
-4. **Behavioral Questions**:
-   - How do you manage collaboration in a remote environment?
-   - Experience mentoring junior developers or leading project teams.
+3. **React.js**:
+   - Talk about experiences with React.js and the development of front-end components.
+   - Discuss the state management techniques used in React applications.
 
-5. **Performance Optimization**:
-   - Discuss strategies you've employed for optimizing full-stack applications.
+4. **Cloud Technologies**:
+   - Explain cloud services used (AWS/Azure/GCP) and their advantages.
+   - Talk about strategies for optimizing applications for the cloud.
 
-This detailed breakdown should assist in preparing for the role and understanding the expectations from TECEZE.
+5. **Soft Skills**:
+   - Describe scenarios demonstrating teamwork and collaboration in projects.
+   - Discuss approaches taken to overcome significant challenges in previous roles.
+
+This breakdown helps prospective candidates prepare thoroughly for the role, ensuring they focus on the most critical areas during the application and interview process.

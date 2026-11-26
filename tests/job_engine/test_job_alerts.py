@@ -58,6 +58,19 @@ def test_only_jobs_strictly_above_threshold_are_mailed(store):
     assert outbox[0]["text"].index("Job c") < outbox[0]["text"].index("Job a")
 
 
+def test_each_recipient_gets_a_copy(store, monkeypatch):
+    mailed, outbox, _ = store
+    monkeypatch.setenv("JOB_MAIL_TO", '["a@x.com", "b@y.com", "A@x.com"]')
+    assert job_alerts.mail_high_score_jobs({"jobs": [_matched("a", 90)]}) == 1
+    assert [m["to"] for m in outbox] == ["a@x.com", "b@y.com"]
+    assert mailed == {"linkedin:a"}
+
+
+def test_comma_separated_recipients(monkeypatch):
+    monkeypatch.setenv("JOB_MAIL_TO", " a@x.com, b@y.com ;c@z.com,")
+    assert job_alerts.mail_recipients() == ["a@x.com", "b@y.com", "c@z.com"]
+
+
 def test_a_job_is_mailed_once(store):
     _, outbox, _ = store
     result = {"jobs": [_matched("a", 90)]}

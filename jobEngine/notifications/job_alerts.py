@@ -13,7 +13,9 @@ extraction is stored on the saved job (``hr_contact``) so a retried alert reuses
 
 Environment (defaults in brackets):
     JOB_MAIL_THRESHOLD_SCORE [unset = off]  mail jobs scoring strictly above this
-    JOB_MAIL_TO              [virenderfullstack@gmail.com]
+    JOB_MAIL_TO              [virenderfullstack@gmail.com] one or more recipients, as a
+                             comma list (a@x.com,b@y.com) or a JSON array (["a@x.com","b@y.com"]);
+                             each gets its own copy
     JOB_CRON_SAVED_JOBS_URL  [https://ai.ritishka.in/saved-jobs] link in the email
     JOB_HR_DRAFT_URL         [https://ai.ritishka.in/hr-draft] "Create draft email" link
 plus the SMTP settings read by ``email.send_email``.
@@ -22,6 +24,7 @@ plus the SMTP settings read by ``email.send_email``.
 from __future__ import annotations
 
 import html
+import json
 import logging
 import os
 from typing import Any
@@ -40,6 +43,28 @@ from .hr_drafts import extract_hr_email, find_hr_email
 logger = logging.getLogger(__name__)
 
 _DEFAULT_TO = "virenderfullstack@gmail.com"
+
+
+def mail_recipients() -> list[str]:
+    """``JOB_MAIL_TO`` as a list: a JSON array or comma/semicolon separated, duplicates dropped."""
+    raw = os.getenv("JOB_MAIL_TO", "").strip()
+    items: list[Any] = []
+    if raw.startswith("["):
+        try:
+            parsed = json.loads(raw)
+            items = parsed if isinstance(parsed, list) else []
+        except ValueError:
+            logger.warning("JOB_MAIL_TO is not a valid JSON array; reading it as a comma list")
+    if not items:
+        items = raw.strip("[]").replace(";", ",").split(",")
+    out: list[str] = []
+    for item in items:
+        addr = str(item).strip().strip("'\"").strip()
+        if addr and addr.lower() not in {a.lower() for a in out}:
+            out.append(addr)
+    return out or [_DEFAULT_TO]
+
+
 _DEFAULT_SAVED_JOBS_URL = "https://ai.ritishka.in/saved-jobs"
 _DEFAULT_HR_DRAFT_URL = "https://ai.ritishka.in/hr-draft"
 _HIGHLIGHT = "background:#fff3a3;padding:2px 6px;border-radius:3px;font-weight:bold"
@@ -188,10 +213,17 @@ def mail_high_score_jobs(result: dict[str, Any]) -> int:
         return 0
 
     contacts = _hr_contacts(jobs)
-    to = os.getenv("JOB_MAIL_TO", "").strip() or _DEFAULT_TO
+    recipients = mail_recipients()
     subject, text, body = _compose(jobs, threshold, contacts)
-    if not send_email(to, subject, text, html=body):
+    # One copy per recipient, so nobody sees the others' addresses.
+    sent = [to for to in recipients if send_email(to, subject, text, html=body)]
+    if not sent:
         return 0  # not stamped: the next run retries (stored extractions are reused)
+    failed = [to for to in recipients if to not in sent]
+    if failed:
+        logger.warning("Job alert not delivered to %s (not retried: others received it)", ", ".join(failed))
     mark_jobs_mailed([saved_job_key(j) for j in jobs])
-    logger.info("Mailed %s job(s) above %s%% to %s (run %s)", len(jobs), threshold, to, result.get("run_id"))
+    logger.info(
+        "Mailed %s job(s) above %s%% to %s (run %s)", len(jobs), threshold, ", ".join(sent), result.get("run_id")
+    )
     return len(jobs)

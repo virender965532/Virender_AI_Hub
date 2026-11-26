@@ -118,5 +118,17 @@
       "status": "skipped",
       "message": "Email client not opened (unattended run)."
     }
+  },
+  {
+    "timestamp": "2026-11-23T07:34:39.624294+00:00",
+    "domain": "infoorigin.com",
+    "hiring_manager_email": "minakshi.thakur@infoorigin.com",
+    "job_description_preview": "Job title: Hiring for Python Developer (Cloud + AI + React.js)\nCompany: Info Origin Inc.\nLocation: Pune City (On-site)\n\nHiring Alert | Python Developer (Cloud + AI + React.js) | Pune (Onsite)\n\nShare your updated resume at minakshi.thakur@infoorigin.com\n\nHiring an experienced Python Developer with expertise in Cloud Technologies, AI/ML, and React.js to join our growing team in Pune!\n\nLocation: Pune, Maharashtra (Onsite)\n\nEmployment Type: Full-Time\n\nExperience: 5+ Years\n\nKey Skills\n\nPython Develop",
+    "subject": "Virender Kumar — 7 yrs, Python, React.js, AWS & Generative AI Developer",
+    "body": "Dear [Hiring Manager's Name],\n\nI hope this email finds you well. My name is Virender Kumar, and I am excited to express my interest in the Python Developer position at Info Origin Inc. With over 7 years of experience in developing cloud-native applications, I am confident in my ability to contribute effectively to your team.\n\nIn my current role as a Senior Full Stack AI Developer, I have leveraged Python and React.js to build high-performance, scalable applications. I have successfully led projects that resulted in a 50% reduction in deployment failures and a 30% improvement in backend response times, aligning perfectly with your emphasis on robust application development. My extensive experience with AWS cloud services and REST APIs directly corresponds to the skills you are seeking.\n\nI pride myself on my collaborative approach, having worked effectively with cross-functional teams to integrate advanced technologies, including AI-powered solutions. My familiarity with Generative AI and Large Language Models further aligns with Info Origin Inc.'s vision for innovative development.\n\nI am eager to explore how my skills can contribute to your goals, and I have attached my resume and a fitment report for your review. Thank you for considering my application; I look forward to discussing this exciting opportunity with you.\n\nBest regards,\nVirender Kumar\nPhone: +91 9821592146\nEmail: virenderfullstack@gmail.com\nLinkedIn: [https://www.linkedin.com/in/ai-virender-kumar/](https://www.linkedin.com/in/ai-virender-kumar/) ",
+    "email_status": {
+      "status": "skipped",
+      "message": "Email client not opened (unattended run)."
+    }
   }
 ]
