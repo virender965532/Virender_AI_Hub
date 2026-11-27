@@ -1,4 +1,10 @@
-"""ResumeJobMatcher node (sections 16/19/20/22): every validated job gets a
+"""ResumeJobMatcher node (sections 16/19/20/22), for every user in config/job_sources.yaml
+(matching/multi_user.py): per job, each user's experience limit and rules are checked
+first; one LLM call then judges the job for every user it can still suit, and each user
+gets their own score. The job's is_suitable / suitable_for say who it fits; a job that
+suits nobody is rejected. Below, "the profile" means the users' profiles.
+
+Every validated job gets a
 deterministic rule evaluation, is ranked by rule score, and the top-K
 (cost-capped; ``JOB_LLM_TOP_K<=0`` means all) get a grounded LLM analysis; everyone else degrades to
 rule-only scoring — never silently dropped, just less deeply analyzed.
@@ -34,33 +40,37 @@ import logging
 from typing import Any
 
 from ...config.settings import get_settings
-from ...matching.fit_score import compute_fit_score, profile_fingerprint
 from ...matching.llm_matcher import LLMCallMetrics, LLMMatcher
-from ...matching.rules import evaluate_rules
-from ...matching.scorer import build_matched_job, is_below_minimum, recommendation_for_score
+from ...matching.multi_user import (
+    Candidate,
+    UserChecks,
+    blocked_match,
+    candidates_fingerprint,
+    candidates_from_state,
+    check_users,
+    combine,
+    llm_fingerprint,
+    reject_all,
+    user_match,
+)
 from ...matching.visa_remote import apply_llm_eligibility, india_quotes_support, with_global_remote_tag
 from ...matching.worldwide_llm import WorldwideReview, WorldwideReviewer
 from ...matching.worldwide_llm import apply_review as apply_worldwide_review
 from ...models.job import (
     Job,
     JobEligibility,
-    JobMatchAnalysis,
-    MatchedJob,
-    RuleEvaluation,
+    MultiJobMatchAnalysis,
+    UserMatch,
     VisaRemoteClassification,
     VisaStatus,
     WorldwideCategory,
     WorldwideClassification,
 )
-from ...models.profile import CandidateProfile
 from ...persistence.analysis_cache import analysis_key, cached_analyses, store_analyses
 from ...persistence.rejected_jobs import rejected_jobs_by_key
 from ...persistence.saved_jobs import list_saved_jobs, saved_job_key
 
 logger = logging.getLogger(__name__)
-
-_MATCH_FIELDS = tuple(name for name in MatchedJob.model_fields if name != "job")
-
 
 def _saved_jobs() -> list[dict[str, Any]]:
     try:
@@ -78,16 +88,16 @@ def _rejected_jobs(keys: list[str]) -> dict[str, dict[str, Any]]:
         return {}
 
 
-def _cached_analyses(keys: list[str]) -> dict[str, JobMatchAnalysis]:
+def _cached_analyses(keys: list[str]) -> dict[str, MultiJobMatchAnalysis]:
     try:
         stored = cached_analyses(keys)
     except Exception:  # noqa: BLE001
         logger.exception("matching_node: could not read the analysis cache; analyzing every job")
         return {}
-    out: dict[str, JobMatchAnalysis] = {}
+    out: dict[str, MultiJobMatchAnalysis] = {}
     for key, analysis in stored.items():
         try:
-            out[key] = JobMatchAnalysis.model_validate(analysis)
+            out[key] = MultiJobMatchAnalysis.model_validate(analysis)
         except Exception:  # noqa: BLE001
             continue  # no longer validates: analyzed again
     return out
@@ -144,21 +154,18 @@ def _apply_eligibility(job_dict: dict[str, Any], analysis: dict[str, Any] | None
     return {**job_dict, **update}
 
 
-def _rejected_without_llm(job: Job, rule_eval: RuleEvaluation, reason: str) -> dict[str, Any]:
-    return MatchedJob(
-        job=job,
-        match_score=0.0,
-        recommendation="reject",
-        rule_evaluation=rule_eval,
-        explanation=reason,
-        rejected=True,
-        rejection_reason=reason,
-    ).model_dump(mode="json")
-
-
 def _saved_analyses(saved: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
-    """Saved jobs that were analyzed by the LLM, keyed by ``saved_job_key``."""
-    return {s["saved_key"]: s for s in saved if s.get("saved_key") and s.get("llm_analysis")}
+    """Saved jobs with per-user results (saved before users existed: analyzed again), by key."""
+    return {s["saved_key"]: s for s in saved if s.get("saved_key") and s.get("user_scores")}
+
+
+def _covers(stored: dict[str, Any], checks: UserChecks, candidates: list[Candidate]) -> bool:
+    """A stored result can be reused: it has an LLM analysis for every user the job can
+    still suit (a user added later, or a raised limit, needs a new call)."""
+    user_scores = stored.get("user_scores") or {}
+    return bool(user_scores) and all(
+        (user_scores.get(c.id) or {}).get("llm_analysis") for c in checks.eligible(candidates)
+    )
 
 
 def _saved_worldwide_reviews(saved: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
@@ -212,9 +219,16 @@ async def _review_worldwide(matched_jobs: list[dict[str, Any]], saved: list[dict
 
 
 def _reuse_saved(
-    job_dict: dict[str, Any], saved: dict[str, Any], *, profile: CandidateProfile, settings, minimum_match_score
+    job_dict: dict[str, Any],
+    saved: dict[str, Any],
+    *,
+    candidates: list[Candidate],
+    checks: UserChecks,
+    settings,
+    minimum_match_score,
 ) -> dict[str, Any] | None:
-    """The saved analysis applied to the freshly scraped job, or None if it no longer validates."""
+    """The stored per-user analyses applied to the freshly scraped job (scores recomputed,
+    current limits and minimum re-applied), or None if they no longer validate."""
     # Saved jobs aren't opened again, so the scrape may lack what only the detail pane
     # shows (posted age on a "Viewed" card, employment type); take it from the saved copy.
     saved_job = saved.get("job") or {}
@@ -229,43 +243,25 @@ def _reuse_saved(
         job_dict = {**job_dict, **restored}
     job_dict = _apply_eligibility(job_dict, saved.get("llm_analysis"))
     try:
-        matched = MatchedJob.model_validate({"job": job_dict, **{k: saved[k] for k in _MATCH_FIELDS if k in saved}})
+        job = Job.model_validate(job_dict)
+        stored = {uid: UserMatch.model_validate(m) for uid, m in (saved.get("user_scores") or {}).items()}
     except Exception:  # noqa: BLE001
         return None
-    if matched.llm_analysis is not None and matched.rule_evaluation.passed:
-        # Recomputed, not taken from the stored copy, so every job is on the current formula.
-        breakdown = compute_fit_score(
-            analysis=matched.llm_analysis,
-            job=matched.job,
-            profile=profile,
-            rule_eval=matched.rule_evaluation,
-            settings=settings,
+    eligible = {c.id for c in checks.eligible(candidates)}
+    matches: dict[str, UserMatch] = {}
+    for c in candidates:
+        if c.id not in eligible:
+            matches[c.id] = blocked_match(c, checks.rules[c.id], checks.gates[c.id])
+            continue
+        previous = stored.get(c.id)
+        matches[c.id] = user_match(
+            job, c, checks.rules[c.id], previous.llm_analysis if previous else None,
+            settings=settings, minimum_match_score=minimum_match_score,
         )
-        matched = matched.model_copy(
-            update={
-                "match_score": breakdown.score,
-                "recommendation": recommendation_for_score(breakdown.score),
-                "score_breakdown": breakdown,
-            }
-        )
+    matched = combine(job, matches, candidates)
     not_eligible = _not_eligible_reason(job_dict, settings)
-    rejected = (
-        not matched.rule_evaluation.passed
-        or not_eligible is not None
-        or is_below_minimum(
-            matched.match_score, matched.recommendation, settings=settings, minimum_match_score=minimum_match_score
-        )
-    )
-    matched = matched.model_copy(
-        update={
-            "rejected": rejected,
-            "rejection_reason": (
-                not_eligible or matched.rejection_reason or matched.explanation or "below minimum match score"
-            )
-            if rejected
-            else None,
-        }
-    )
+    if not_eligible:
+        matched = matched.model_copy(update={"rejected": True, "rejection_reason": not_eligible})
     return matched.model_dump(mode="json")
 
 
@@ -273,7 +269,7 @@ async def matching_node(state: dict[str, Any]) -> dict[str, Any]:
     settings = get_settings()
     request = state.get("request") or {}
     minimum_match_score = request.get("minimum_match_score")
-    profile = CandidateProfile.model_validate(state.get("candidate_profile") or {})
+    candidates = candidates_from_state(state)
     validated = state.get("validated_jobs") or []
 
     llm_matcher = LLMMatcher(settings)
@@ -285,59 +281,61 @@ async def matching_node(state: dict[str, Any]) -> dict[str, Any]:
         asyncio.to_thread(_rejected_jobs, [saved_job_key({"job": j}) or "" for j in validated]),
     )
     saved_analyses = _saved_analyses(saved_jobs)
-    profile_hash = profile_fingerprint(profile)
+    profile_hash = candidates_fingerprint(candidates)
     reused: list[dict[str, Any]] = []
     reused_rejected = 0
     # Rejected here without an LLM call: its analysis would be thrown away.
     rejected_up_front: list[dict[str, Any]] = []
-    scored: list[tuple[Job, RuleEvaluation]] = []
+    scored: list[tuple[Job, UserChecks, list[Candidate]]] = []
     rejected_by_rules = 0
     not_eligible = 0
     for job_dict in validated:
         key = saved_job_key({"job": job_dict}) or ""
+        job = Job.model_validate(job_dict)
+        # Cheap per-user checks (experience limit, rules) first: they decide which
+        # users still need an LLM verdict, so a gated user never costs tokens.
+        checks = check_users(job, candidates, settings=settings)
         saved = saved_analyses.get(key)
-        if saved is not None:
+        if saved is not None and _covers(saved, checks, candidates):
             matched = _reuse_saved(
-                job_dict, saved, profile=profile, settings=settings, minimum_match_score=minimum_match_score
+                job_dict, saved, candidates=candidates, checks=checks,
+                settings=settings, minimum_match_score=minimum_match_score,
             )
             if matched is not None:
                 reused.append(matched)
                 continue
         prior = rejected_before.get(key)
-        if prior is not None and _rejection_is_current(prior, job_dict, profile_hash=profile_hash, settings=settings):
+        if (
+            prior is not None
+            and _rejection_is_current(prior, job_dict, profile_hash=profile_hash, settings=settings)
+            and (_not_eligible_reason(prior.get("job") or {}, settings) or _covers(prior, checks, candidates))
+        ):
             # The stored worldwide verdict may come from an LLM review the rules can't repeat.
             stored_worldwide = (prior.get("job") or {}).get("worldwide")
             restored = {**job_dict, "worldwide": stored_worldwide} if stored_worldwide else job_dict
             matched = _reuse_saved(
-                restored, prior, profile=profile, settings=settings, minimum_match_score=minimum_match_score
+                restored, prior, candidates=candidates, checks=checks,
+                settings=settings, minimum_match_score=minimum_match_score,
             )
             if matched is not None:
                 reused.append(matched)
                 reused_rejected += 1
                 continue
-        job = Job.model_validate(job_dict)
-        rule_eval = evaluate_rules(job, profile, settings=settings)
-        if not rule_eval.passed:
+        eligible = checks.eligible(candidates)
+        if not eligible:
             rejected_by_rules += 1
-            rejected_up_front.append(
-                build_matched_job(
-                    job=job,
-                    profile=profile,
-                    rule_eval=rule_eval,
-                    llm_analysis=None,
-                    settings=settings,
-                    minimum_match_score=minimum_match_score,
-                ).model_dump(mode="json")
-            )
+            matches = {c.id: blocked_match(c, checks.rules[c.id], checks.gates[c.id]) for c in candidates}
+            rejected_up_front.append(combine(job, matches, candidates).model_dump(mode="json"))
             continue
         reason = _not_eligible_reason(job_dict, settings)
         if reason:
             not_eligible += 1
-            rejected_up_front.append(_rejected_without_llm(job, rule_eval, reason))
+            rejected_up_front.append(reject_all(job, checks, candidates, reason).model_dump(mode="json"))
             continue
-        scored.append((job, rule_eval))
+        scored.append((job, checks, eligible))
 
-    scored.sort(key=lambda item: item[1].rule_score, reverse=True)
+    # Best rule score among the users the job can suit decides who gets the LLM first.
+    scored.sort(key=lambda item: max(item[1].rules[c.id].rule_score for c in item[2]), reverse=True)
 
     llm_available = llm_matcher.available()
     degraded = False
@@ -354,26 +352,31 @@ async def matching_node(state: dict[str, Any]) -> dict[str, Any]:
 
     semaphore = asyncio.Semaphore(settings.llm_concurrency)
 
-    async def _analyze(job: Job):
+    async def _analyze(job: Job, users: list[Candidate]):
         async with semaphore:
             call_metrics = LLMCallMetrics()
-            analysis = await asyncio.to_thread(llm_matcher.analyze, profile=profile, job=job, metrics=call_metrics)
+            analysis = await asyncio.to_thread(
+                llm_matcher.analyze,
+                candidates=[(c.id, c.profile) for c in users],
+                job=job,
+                metrics=call_metrics,
+            )
         llm_metrics.merge(call_metrics)
         return analysis
 
-    to_analyze = [job for job, _ in scored[:llm_limit]] if llm_available else []
-    # Same job text, profile and matcher version as an earlier analysis: reuse it,
+    to_analyze = [(job, eligible) for job, _, eligible in scored[:llm_limit]] if llm_available else []
+    # Same job text, users and matcher version as an earlier analysis: reuse it,
     # so the score doesn't move between runs.
     keys = [
-        analysis_key(job.raw_text_hash, profile_hash=profile_hash, matcher_version=llm_matcher.version)
-        for job in to_analyze
+        analysis_key(job.raw_text_hash, profile_hash=llm_fingerprint(users), matcher_version=llm_matcher.version)
+        for job, users in to_analyze
     ]
     cached = await asyncio.to_thread(_cached_analyses, keys) if keys else {}
-    analyses: list[JobMatchAnalysis | None] = [cached.get(key) for key in keys]
+    analyses: list[MultiJobMatchAnalysis | None] = [cached.get(key) for key in keys]
     pending = [idx for idx, analysis in enumerate(analyses) if analysis is None]
     if pending:
         llm_matcher._get_structured_llm()  # build the client once; the worker threads share it
-    fresh = await asyncio.gather(*(_analyze(to_analyze[idx]) for idx in pending))
+    fresh = await asyncio.gather(*(_analyze(*to_analyze[idx]) for idx in pending))
     for idx, analysis in zip(pending, fresh):
         analyses[idx] = analysis
     new_analyses = {keys[idx]: a.model_dump(mode="json") for idx, a in zip(pending, fresh) if a is not None}
@@ -381,21 +384,21 @@ async def matching_node(state: dict[str, Any]) -> dict[str, Any]:
         await asyncio.to_thread(_store_analyses, new_analyses)
 
     matched_jobs: list[dict[str, Any]] = list(reused) + rejected_up_front
-    for idx, (job, rule_eval) in enumerate(scored):
-        llm_analysis = analyses[idx] if idx < len(analyses) else None
-        if llm_analysis is not None and llm_analysis.eligibility is not None:
-            job = Job.model_validate(
-                _apply_eligibility(job.model_dump(mode="json"), llm_analysis.model_dump(mode="json"))
-            )
-        matched = build_matched_job(
-            job=job,
-            profile=profile,
-            rule_eval=rule_eval,
-            llm_analysis=llm_analysis,
-            settings=settings,
-            minimum_match_score=minimum_match_score,
-        )
-        matched_jobs.append(matched.model_dump(mode="json"))
+    for idx, (job, checks, eligible) in enumerate(scored):
+        multi = analyses[idx] if idx < len(analyses) else None
+        if multi is not None and multi.eligibility is not None:
+            job = Job.model_validate(_apply_eligibility(job.model_dump(mode="json"), multi.model_dump(mode="json")))
+        eligible_ids = {c.id for c in eligible}
+        matches: dict[str, UserMatch] = {}
+        for c in candidates:
+            if c.id in eligible_ids:
+                matches[c.id] = user_match(
+                    job, c, checks.rules[c.id], multi.for_candidate(c.id) if multi is not None else None,
+                    settings=settings, minimum_match_score=minimum_match_score,
+                )
+            else:
+                matches[c.id] = blocked_match(c, checks.rules[c.id], checks.gates[c.id])
+        matched_jobs.append(combine(job, matches, candidates).model_dump(mode="json"))
 
     worldwide_reviews = 0
     if settings.worldwide_remote_enabled:

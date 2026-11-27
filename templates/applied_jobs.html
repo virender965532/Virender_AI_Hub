@@ -21,6 +21,15 @@
 
 <div id="sj-app" class="job-app" data-mode="applied">
   <div class="sj-toolbar glass">
+    {% if users and users|length > 1 %}
+    <div class="sj-field">
+      <label class="job-control-label" for="sj-user">Person</label>
+      <select id="sj-user" class="job-filter-input">
+        <option value="all" selected>All</option>
+        {% for u in users %}<option value="{{ u.id }}">{{ u.name }}</option>{% endfor %}
+      </select>
+    </div>
+    {% endif %}
     <div class="sj-field sj-field--grow">
       <label class="job-control-label" for="sj-search">Search</label>
       <input type="search" id="sj-search" class="job-filter-input" placeholder="Title, company, skill, description…" autocomplete="off" />
@@ -94,6 +103,7 @@
 {% endblock %}
 
 {% block scripts %}
+<script id="sj-users" type="application/json">{{ (users or []) | tojson }}</script>
 {% if worldwide_enabled %}<script src="{{ url_for('static', filename='js/worldwide_remote.js') }}"></script>{% endif %}
 <script src="{{ url_for('static', filename='js/saved_jobs.js') }}"></script>
 {% endblock %}

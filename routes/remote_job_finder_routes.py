@@ -19,7 +19,8 @@ from jobEngine.config.settings import get_settings
 from jobEngine.config.sources import DEFAULT_UNCHECKED_SOURCES, load_job_sources
 from jobEngine.graph.builder import draw_graph_png
 from jobEngine.services.job_engine_service import _resolve_sources
-from jobEngine.services.profile_loader import load_candidate_profile
+from jobEngine.config.users import load_users
+from jobEngine.services.profile_loader import load_user_profile
 from jobEngine.sources.search_keywords import url_keywords
 from jobEngine.matching.rejection_analyzer import RejectionAnalysisError, RejectionAnalyzer
 from jobEngine.persistence.applied_jobs import (
@@ -37,7 +38,7 @@ from jobEngine.persistence.saved_jobs import (
     clear_saved_jobs,
     delete_saved_job,
     get_saved_job,
-    list_saved_jobs,
+    list_saved_job_views,
     record_hr_contact,
     record_hr_draft,
     update_saved_job_status,
@@ -115,25 +116,58 @@ def api_graph_png():
     return Response(png, mimetype="image/png")
 
 
+class UnknownUser(ValueError):
+    pass
+
+
+@remote_job_finder_bp.errorhandler(UnknownUser)
+def _unknown_user(exc: UnknownUser):
+    return jsonify({"ok": False, "error": str(exc)}), 400
+
+
+def _users_for_ui() -> list[dict]:
+    """The users (config/job_sources.yaml) for the user selector, in config order."""
+    try:
+        return [{"id": u.id, "label": u.label, "name": u.name} for u in load_users()]
+    except Exception:
+        logger.exception("Failed to load users from job_sources.yaml")
+        return []
+
+
+def _requested_user(value: str | None) -> str | None:
+    """A known user id, or None for "all" / not given."""
+    value = (value or "").strip().lower()
+    if not value or value == "all":
+        return None
+    if value not in {u.id for u in load_users()}:
+        raise UnknownUser(f"unknown user {value!r}")
+    return value
+
+
 @remote_job_finder_bp.route("/saved-jobs")
 def saved_jobs_ui():
     """Every job recommended by past searches, with its full match analysis."""
     return render_template(
         "saved_jobs.html",
         statuses=list(SAVED_JOB_STATUSES),
+        users=_users_for_ui(),
         worldwide_enabled=get_settings().worldwide_remote_enabled,
     )
 
 
 @remote_job_finder_bp.route("/api/saved-jobs", methods=["GET"])
 def api_list_saved_jobs():
+    """``?user=<id>``: that user's suitable jobs with their score and status; ``all``
+    (default): every job, with each user's result in ``user_scores``."""
+    user_id = _requested_user(request.args.get("user"))
     # With JOB_REJECT_COUNTRY_RESTRICTED, jobs not doable from India (and not offering visa
     # sponsorship) are never shown; by default they are kept and filtered in the UI.
     settings = get_settings()
-    jobs = list_saved_jobs(
-        include_not_eligible=not (settings.worldwide_remote_enabled and settings.reject_country_restricted)
+    jobs = list_saved_job_views(
+        user_id=user_id,
+        include_not_eligible=not (settings.worldwide_remote_enabled and settings.reject_country_restricted),
     )
-    return jsonify({"ok": True, "count": len(jobs), "jobs": jobs}), 200
+    return jsonify({"ok": True, "user": user_id or "all", "count": len(jobs), "jobs": jobs}), 200
 
 
 @remote_job_finder_bp.route("/api/saved-jobs", methods=["DELETE"])
@@ -143,15 +177,26 @@ def api_clear_saved_jobs():
 
 @remote_job_finder_bp.route("/api/saved-jobs/<path:key>/status", methods=["POST"])
 def api_update_saved_job_status(key: str):
-    status = ((request.get_json(silent=True) or {}).get("status") or "").strip()
+    """Body ``{"status": ..., "user": <id>}``; without ``user``, the first user's status."""
+    body = request.get_json(silent=True) or {}
+    status = (body.get("status") or "").strip()
+    user_id = _requested_user(body.get("user"))
     try:
-        job = update_saved_job_status(key, status)
+        job = update_saved_job_status(key, status, user_id)
     except ValueError as exc:
         return jsonify({"ok": False, "error": str(exc)}), 400
     if job is None:
         return jsonify({"ok": False, "error": "saved job not found"}), 404
     return jsonify(
-        {"ok": True, "saved_key": key, "status": job["status"], "applied_at": job.get("applied_at")}
+        {
+            "ok": True,
+            "saved_key": key,
+            "user": job.get("view_user"),
+            "status": job["status"],
+            "applied_at": job.get("applied_at"),
+            "status_by_user": job.get("status_by_user") or {},
+            "applied_at_by_user": job.get("applied_at_by_user") or {},
+        }
     ), 200
 
 
@@ -207,19 +252,24 @@ def applied_jobs_ui():
     """Every job marked applied, kept after the saved-jobs purge, with its full detail."""
     return render_template(
         "applied_jobs.html",
+        users=_users_for_ui(),
         worldwide_enabled=get_settings().worldwide_remote_enabled,
     )
 
 
 @remote_job_finder_bp.route("/api/applied-jobs", methods=["GET"])
 def api_list_applied_jobs():
-    jobs = list_applied_jobs()
-    return jsonify({"ok": True, "count": len(jobs), "jobs": jobs}), 200
+    """``?user=<id>``: that user's applications; ``all`` (default): everyone's.
+    Each job's ``applied_key`` is the ``<key>`` of the endpoints below."""
+    user_id = _requested_user(request.args.get("user"))
+    jobs = list_applied_jobs(user_id)
+    return jsonify({"ok": True, "user": user_id or "all", "count": len(jobs), "jobs": jobs}), 200
 
 
 @remote_job_finder_bp.route("/api/applied-jobs", methods=["DELETE"])
 def api_clear_applied_jobs():
-    return jsonify({"ok": True, "removed": clear_applied_jobs()}), 200
+    """``?user=<id>`` removes only that user's applied jobs."""
+    return jsonify({"ok": True, "removed": clear_applied_jobs(_requested_user(request.args.get("user")))}), 200
 
 
 @remote_job_finder_bp.route("/api/applied-jobs/<path:key>", methods=["DELETE"])
@@ -241,7 +291,8 @@ def _evaluate_rejection(key: str):
     if _rejection_analyzer is None:
         _rejection_analyzer = RejectionAnalyzer()
     try:
-        analysis = _rejection_analyzer.analyze(job, load_candidate_profile())
+        # Judged against the resume of the user who applied.
+        analysis = _rejection_analyzer.analyze(job, load_user_profile(job.get("user_id")))
     except RejectionAnalysisError as exc:
         return job, str(exc)
     return save_rejection_analysis(key, analysis), None

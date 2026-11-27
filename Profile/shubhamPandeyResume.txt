@@ -1,0 +1,152 @@
+Shubham Pandey
+AI / Machine Learning Engineer | Generative AI, LLMs, Agentic Systems, RAG & LLM Guardrails
+Greater Noida, Uttar Pradesh 201308, India
+
+Phone: +91-9761283388
+Email: shubham.py309@gmail.com
+LinkedIn: https://linkedin.com/in/sp309
+GitHub: https://github.com/shubham-309
+
+PROFILE SUMMARY
+
+AI/Machine Learning Engineer with 3 years of experience designing, fine-tuning, and deploying production Generative AI systems across enterprise research and legal technology.
+
+Experienced in architecting agentic frameworks that transform conventional workflows into orchestrated agent flows, and developing comprehensive LLM guardrails pipelines covering all ten categories of the OWASP Top 10 for LLM Applications.
+
+Hands-on experience with Python, LangChain, LangGraph, PyTorch, Hugging Face Transformers, and vector databases including Pinecone, FAISS, and OpenSearch. Skilled in LLM evaluation and observability using RAGAS, DeepEval, and Langfuse, with deployment experience across AWS and Microsoft Azure.
+
+Proven track record of delivering measurable business impact, including approximately 50% reduction in AI workflow integration time, 30% improvement in RAG answer faithfulness, 35% reduction in production token spend, and 40% reduction in manual analyst effort.
+
+Experienced in taking LLM solutions from prototypes to monitored, cost-optimized production APIs, with a strong focus on AI safety, model evaluation, performance optimization, and enterprise-grade AI application development.
+
+TECHNICAL SKILLS
+
+Programming & Frameworks:
+Python, SQL, FastAPI, Flask, GraphQL, REST API Development, Object-Oriented Programming, Git
+
+AI & Generative AI:
+Large Language Models (LLMs), Generative AI, Retrieval-Augmented Generation (RAG), Agentic RAG, Multimodal RAG, Graph RAG, AI Agents, Agentic Frameworks, Multi-Agent Orchestration, LLM Fine-Tuning, PEFT, LoRA, QLoRA, Prompt Engineering (Chain-of-Thought, Few-Shot), Model Context Protocol (MCP), Tool & Function Calling
+
+LLM Evaluation & Observability:
+RAGAS, DeepEval, Langfuse, LLM Evaluation, LLM-as-a-Judge, Faithfulness & Answer Relevancy Metrics, Hallucination Detection, Distributed Tracing, Prompt Versioning, Regression Testing, Production Monitoring
+
+AI Safety & Guardrails:
+OWASP Top 10 for LLM Applications, Prompt Injection Defense, Jailbreak Mitigation, Sensitive Information Disclosure Prevention, Improper Output Handling, Excessive Agency Controls, System Prompt Leakage Protection, Input/Output Validation, Content Filtering, AI Security, Responsible AI
+
+Cost & Performance Optimization:
+Token Cost Optimization, Semantic Caching, Response Caching, Latency Optimization, Inference Optimization
+
+Machine Learning & NLP:
+Natural Language Processing (NLP), Deep Learning, Transformers, BERT, Masked Language Modeling (MLM), Next Sentence Prediction (NSP), Text Classification, Text Summarization, Predictive Modeling, Statistical Analysis, Feature Engineering, Model Evaluation
+
+ML Frameworks & Libraries:
+PyTorch, TensorFlow, Hugging Face Transformers, Scikit-learn, NumPy, Pandas, LangChain, LangGraph
+
+LLM Platforms & AI Services:
+OpenAI API, Google Gemini, Azure AI Foundry, Azure Cognitive Services, Azure AI Document Intelligence
+
+Vector Search & Retrieval (Databases):
+Pinecone, FAISS, Elasticsearch, OpenSearch, Vector Databases, Embeddings, Semantic Search, Document Chunking
+
+Cloud, Deployment & DevOps:
+Amazon Web Services (AWS), AWS Lambda, Microsoft Azure, Docker, Containerization, Model Deployment & Serving
+
+Databases & Data Engineering:
+PostgreSQL, MySQL, Elasticsearch/OpenSearch, Apache Airflow, Data Pipelines, ETL
+
+Tools & Ways of Working:
+GitHub, GitLab, GitLab API, Jira, Trello, Agile, Scrum, Cross-Functional Collaboration
+
+WORK EXPERIENCE
+
+Gartner — Software Engineer, Machine Learning / NLP
+India | November 2025 – Present
+
+- Architected a unified agentic framework that converts conventional workflows into orchestrated agent flows, providing a single reusable abstraction across teams and reducing integration time for new AI workflows by approximately 50%.
+- Designed and delivered a comprehensive LLM guardrails pipeline covering all ten categories of the OWASP Top 10 for LLM Applications, including prompt injection defense, sensitive information disclosure, improper output handling, excessive agency controls, system prompt leakage, and vector/embedding security.
+- Built a continuous LLM evaluation and observability layer using RAGAS, DeepEval, and Langfuse, tracing 100% of production LLM calls and improving RAG answer faithfulness by approximately 30% through measured, regression-tested iterations.
+- Reduced production token spend by approximately 35% through semantic caching, response caching, and prompt optimization while enforcing rate and token limits to mitigate unbounded consumption and denial-of-wallet risks.
+- Built and deployed AI/ML systems that automate Magic Quadrant research and development workflows, reducing manual analyst effort by approximately 40% and shortening research deliverable turnaround time by approximately 30%.
+- Developed LLM-driven pipelines for large-scale vendor evaluation, competitive analysis, and research synthesis across 500+ vendor documents and data sources per research cycle.
+- Collaborated with research analysts, product managers, and engineering teams to translate domain requirements into production AI features, owning solutions end to end from design through deployment and monitoring.
+
+Impressico Business Solutions — Associate Applied AI Engineer
+Noida, India | October 2023 – November 2025
+
+- Delivered Generative AI and NLP solutions for a US-based legal technology client, automating document review, classification, and summarization across 5,000+ legal documents.
+- Designed and deployed a production Retrieval-Augmented Generation (RAG) system using LangChain, OpenAI, and Pinecone/Elasticsearch, improving answer relevance and reducing manual document search time by approximately 50%.
+- Fine-tuned domain-specific LLMs for text classification and summarization using PEFT and QLoRA, achieving 92% F1 while significantly reducing GPU memory requirements and training costs compared with full fine-tuning.
+- Built and orchestrated multi-step LLM workflows with LangGraph, automating six previously manual business processes and standardizing model orchestration across projects.
+- Developed internal Generative AI tools, including a GitLab-based developer contribution analysis system and an automated resume screening platform, reducing per-candidate screening time by approximately 60%.
+- Integrated Azure AI Foundry and Azure Cognitive Services for model orchestration, document intelligence, and rapid prototyping of AI workloads in a secure enterprise environment.
+
+Isoftra Digital Private Limited — Software Developer Intern
+Gurgaon, India | March 2022 – May 2022
+
+- Developed web application features using Laravel, PHP, HTML, CSS, and JavaScript within a live client delivery team.
+- Gained practical experience across the software development lifecycle (SDLC), including application development and client project delivery.
+
+KEY PROJECTS
+
+1. Culinary BERT – Domain-Adapted NLP Model for Recipe and Ingredient Understanding
+Technologies: Python, PyTorch, Hugging Face Transformers, PEFT, QLoRA, FastAPI, AWS Lambda
+
+- Pre-trained a BERT-based transformer on food and recipe corpora using Masked Language Modeling (MLM) and Next Sentence Prediction (NSP) to develop domain-specific contextual representations.
+- Fine-tuned the model for recipe classification and ingredient recognition using PEFT and QLoRA, achieving 91% F1 while maintaining deployability in low-resource environments.
+- Deployed the model as a REST API using FastAPI and optimized inference on AWS Lambda, achieving approximately 200 ms prediction latency.
+
+2. Enterprise RAG System for Risk Assessment and Project Management (US Legal Tech Client)
+Technologies: Python, LangChain, OpenAI, Pinecone, Elasticsearch, Prompt Engineering, Vector Databases
+
+- Architected an end-to-end Retrieval-Augmented Generation pipeline over unstructured client documents, covering document chunking, embedding generation, and semantic retrieval through Pinecone and Elasticsearch.
+- Applied Chain-of-Thought and few-shot prompt engineering to ground OpenAI-generated responses in retrieved contextual information.
+- Reduced unsupported responses and shortened time-to-insight for risk assessment queries from hours to minutes.
+
+3. Developer Profile Analysis Tool – Generative AI + GitLab API
+Technologies: Python, LangChain, OpenAI, GitLab API
+
+- Built a Generative AI tool to evaluate developer performance by analyzing commit history and pull requests through the GitLab API.
+- Generated automated developer contribution summaries for 50+ developers.
+- Deployed the solution into the organization’s codebase for continuous monitoring of engineering productivity.
+
+4. SEO-Optimized Article Generation Engine with UTRanking Integration
+Technologies: Python, OpenAI, Google Gemini, LangChain, Serper API, Google Custom Search Engine
+
+- Designed a multi-model content generation system integrating OpenAI and Google Gemini with live search grounding.
+- Implemented UTRanking-based content optimization to improve target-keyword search rankings.
+- Achieved an average improvement of eight positions in target-keyword rankings.
+
+KEY ACHIEVEMENTS
+
+- Agentic Workflow Automation: Reduced integration time for new AI workflows by approximately 50% through a unified, reusable agentic framework.
+- LLM Answer Quality: Improved RAG answer faithfulness by approximately 30% through continuous evaluation, regression testing, and observability.
+- AI Cost Optimization: Reduced production token spend by approximately 35% through semantic caching, response caching, and prompt optimization.
+- Research Automation: Reduced manual analyst effort by approximately 40% and shortened research deliverable turnaround time by approximately 30%.
+- Enterprise Document Automation: Automated document review, classification, and summarization across 5,000+ legal documents.
+- RAG Search Efficiency: Reduced manual document search time by approximately 50% through production RAG implementation.
+- LLM Fine-Tuning: Achieved 92% F1 for domain-specific text classification and summarization using PEFT and QLoRA.
+- Developer Productivity: Built automated contribution analysis for 50+ developers using Generative AI and GitLab API.
+- Resume Screening Automation: Reduced per-candidate screening time by approximately 60% through an automated Generative AI resume screening platform.
+- NLP Model Performance: Achieved 91% F1 on recipe classification and ingredient recognition using a domain-adapted BERT model.
+- Model Inference Optimization: Achieved approximately 200 ms prediction latency by deploying an optimized FastAPI model on AWS Lambda.
+- SEO Optimization: Improved target-keyword search rankings by an average of eight positions using an AI-powered article generation engine.
+
+EDUCATION
+
+Bachelor of Technology (B.Tech) in Electronics and Communication Engineering
+Birla Institute of Applied Sciences, Bhimtal, Uttarakhand, India
+Graduation: August 2019 – July 2023
+Percentage: 76.18% (Honors)
+
+School Education: Doon Public Senior Secondary School, Haldwani, Uttarakhand
+Class XII (2019): 82.4%, Class X (2017): 8.6 CGPA
+
+PROFESSIONAL TRAINING & CERTIFICATIONS
+
+- Diplôme d’Études en Langue Française (DELF) – Level A2, France Education International
+
+LANGUAGES
+
+English — Professional Proficiency
+Hindi — Native
+French — DELF A2

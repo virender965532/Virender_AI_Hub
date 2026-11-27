@@ -19,8 +19,7 @@ from ..config.settings import get_settings
 from ..config.sources import enabled_sources, load_job_sources
 from ..graph.builder import build_graph
 from ..graph.state import initial_state
-from ..matching.fit_score import profile_fingerprint
-from ..models.profile import CandidateProfile
+from ..matching.multi_user import candidates_fingerprint, candidates_from_state
 from ..notifications.job_alerts import mail_high_score_jobs
 from ..observability.logging import log_event, new_run_id
 from ..persistence.rejected_jobs import save_rejected_jobs
@@ -126,9 +125,11 @@ def _persist_saved_jobs(result: dict[str, Any], run_id: str) -> None:
 def _persist_rejected_jobs(final_state: dict[str, Any], run_id: str) -> None:
     try:
         # The result only carries recommended jobs; the rejected ones are in the graph state.
-        profile = CandidateProfile.model_validate(final_state.get("candidate_profile") or {})
+        # Same fingerprint the matching node compares against (every user's profile + limits).
         save_rejected_jobs(
-            final_state.get("matched_jobs") or [], run_id=run_id, profile_hash=profile_fingerprint(profile)
+            final_state.get("matched_jobs") or [],
+            run_id=run_id,
+            profile_hash=candidates_fingerprint(candidates_from_state(final_state)),
         )
     except Exception:  # noqa: BLE001
         logger.exception("Failed to update rejected jobs store for run %s", run_id)

@@ -45,7 +45,7 @@ Common conventions observed everywhere:
 - **Matching/scoring**: `jobSearch/utils/job_match_scoring.py` — a hand-tuned, hard-coded
   `SKILL_WEIGHTS`/alias/regex scorer against *this specific candidate's* stack, with an excluded
   -tech penalty (Java/C#/.NET/Golang). It is Naukri-specific and not resume-driven (weights are
-  literals in code, not derived from `Profile/Summary.txt`), but its *shape* (normalize → alias →
+  literals in code, not derived from `Profile/virenderKumarAIResume.txt`), but its *shape* (normalize → alias →
   weight → penalty → category) is a good reference for the new rule-based pre-filter stage.
 - **Flask surface**: one big `main_bp` blueprint registers every route for every module directly
   in `routes/main_routes.py`; templates live in `templates/`, JS in `static/js/<feature>.js`, one
@@ -65,11 +65,11 @@ Common conventions observed everywhere:
 
 ## 2. Candidate profile source of truth
 
-`Profile/Summary.txt` is a clean, section-headed plain-text resume (profile summary, technical
+`Profile/virenderKumarAIResume.txt` is a clean, section-headed plain-text resume (profile summary, technical
 skills grouped by category, work experience with bullet achievements, key projects, education).
 `Profile/SeniorFullStackAIEngineer.pdf` is the same content as a PDF (used as a secondary/raw-text
 cross-check only, via `pypdf`, mirroring `jobApplyPro.recruitment_pipeline.extract_resume_data`).
-The engine parses `Summary.txt` structurally (it is authored consistently enough to parse by
+The engine parses `virenderKumarAIResume.txt` structurally (it is authored consistently enough to parse by
 section headers) into a `CandidateProfile` Pydantic model; nothing is hard-coded/invented — if a
 section is missing or a field can't be parsed, it is left empty rather than guessed.
 

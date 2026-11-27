@@ -7,7 +7,7 @@
 # needed; scores are recomputed with the new map on the next run (no new LLM call).
 #
 # Each entry:
-#   aliases — how the skill can appear in Profile/Summary.txt (any one present = candidate has it)
+#   aliases — how the skill can appear in Profile/virenderKumarAIResume.txt (any one present = candidate has it)
 #   implies — sub-topics it covers, matched as whole words/phrases (case-insensitive)
 #
 # Keep "implies" to things that genuinely come with the parent skill. A separate

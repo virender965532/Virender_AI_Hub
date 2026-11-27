@@ -10,6 +10,8 @@ from jobEngine.notifications import hr_drafts, job_alerts
 def _matched(job_id: str, score: float, **extra):
     return {
         "match_score": score,
+        "suitable_for": ["candidate"],
+        "is_suitable": "ALL",
         "job": {"source": "linkedin", "source_job_id": job_id, "title": f"Job {job_id}", "company": "Acme",
                 "application_url": f"https://example.com/{job_id}"},
         **extra,
@@ -19,12 +21,15 @@ def _matched(job_id: str, score: float, **extra):
 @pytest.fixture
 def store(monkeypatch):
     """In-memory stand-in for the saved-jobs ``mailed_at`` / ``hr_contact`` fields, plus a captured outbox."""
-    mailed: set[str] = set()
+    mailed: set[str] = set()  # "<user>:<key>" in two-user tests, else just the key
     outbox: list[dict] = []
     state = {"send_ok": True, "llm": None, "llm_calls": [], "recorded": {}}
 
-    monkeypatch.setattr(job_alerts, "unmailed_job_keys", lambda keys: {k for k in keys if k not in mailed})
-    monkeypatch.setattr(job_alerts, "mark_jobs_mailed", lambda keys: mailed.update(keys))
+    def tag(key, user_id):
+        return key if user_id == "candidate" else f"{user_id}:{key}"
+
+    monkeypatch.setattr(job_alerts, "unmailed_job_keys", lambda keys, user_id: {k for k in keys if tag(k, user_id) not in mailed})
+    monkeypatch.setattr(job_alerts, "mark_jobs_mailed", lambda keys, user_id: mailed.update(tag(k, user_id) for k in keys))
     monkeypatch.setattr(job_alerts, "email_configured", lambda: True)
     monkeypatch.setattr(
         job_alerts, "stored_hr_contacts", lambda keys: {k: v for k, v in state["recorded"].items() if k in keys}
@@ -217,3 +222,44 @@ def test_compose_url_targets_sender_account(monkeypatch):
     url = gmail_compose_url("hr@acme.io", "Sub & ject", "x" * 20000)
     assert "authuser=me%40gmail.com" in url and "to=hr%40acme.io" in url and "Sub%20%26%20ject" in url
     assert len(url) <= 7500
+
+
+TWO_USERS = """
+users:
+  - {id: virender, name: Virender Kumar, label: VIRENDER, resume: Profile/virenderKumarAIResume.txt}
+  - {id: shubham, name: Shubham Pandey, label: SHUBHAM, resume: Profile/shubhamPandeyResume.txt}
+"""
+
+
+def _for_users(job_id, scores: dict, suitable: list[str], tag: str):
+    return {
+        "match_score": max(scores.values()), "suitable_for": suitable, "is_suitable": tag,
+        "user_scores": {u: {"user_id": u, "match_score": sc, "suitable": u in suitable} for u, sc in scores.items()},
+        "job": {"source": "linkedin", "source_job_id": job_id, "title": f"Job {job_id}", "company": "Acme",
+                "application_url": f"https://example.com/{job_id}"},
+    }
+
+
+def test_email_is_grouped_by_user_with_each_users_own_score(store, _test_users):
+    _test_users.write_text(TWO_USERS, encoding="utf-8")
+    mailed, outbox, _ = store
+    result = {"jobs": [
+        _for_users("both", {"virender": 90, "shubham": 85}, ["virender", "shubham"], "ALL"),
+        _for_users("v", {"virender": 95, "shubham": 0}, ["virender"], "VIRENDER"),
+        _for_users("s", {"virender": 40, "shubham": 88}, ["shubham"], "SHUBHAM"),
+        _for_users("low", {"virender": 70, "shubham": 81}, ["virender", "shubham"], "ALL"),
+    ]}
+    assert job_alerts.mail_high_score_jobs(result) == 4  # distinct jobs
+    text = outbox[0]["text"]
+    v_at, s_at = text.index("Suitable jobs for Virender Kumar (2)"), text.index("Suitable jobs for Shubham Pandey (3)")
+    assert v_at < s_at
+    virender, shubham = text[v_at:s_at], text[s_at:]
+    # Virender: best first, his own scores; his 70 on "low" is not above 80.
+    assert virender.index("95% · [VIRENDER] Job v") < virender.index("90% · [ALL] Job both")
+    assert "Job low" not in virender and "Job s" not in virender
+    assert shubham.index("88% · [SHUBHAM] Job s") < shubham.index("85% · [ALL] Job both") < shubham.index("81% · [ALL] Job low")
+    assert "Suitable jobs for Virender Kumar" in outbox[0]["html"]
+    assert mailed == {"virender:linkedin:both", "virender:linkedin:v", "shubham:linkedin:both",
+                      "shubham:linkedin:s", "shubham:linkedin:low"}
+    # Mailed once per user.
+    assert job_alerts.mail_high_score_jobs(result) == 0

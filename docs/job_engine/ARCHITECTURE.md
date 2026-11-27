@@ -70,7 +70,7 @@ flowchart TB
 | Node | Responsibility |
 |---|---|
 | `input_validation` | Defensive second check of the request dict (API layer already validated it) |
-| `profile_loader` | Parses `Profile/Summary.txt` into `CandidateProfile`, records validation warnings |
+| `profile_loader` | Parses `Profile/virenderKumarAIResume.txt` into `CandidateProfile`, records validation warnings |
 | `source_configuration` | Loads/filters `config/job_sources.yaml` against the request's `sources` filter and `JOB_MAX_SOURCES` |
 | `<source>_job_node` (dynamic) | One per enabled source — see "Source-node architecture" below |
 | `normalization` | `RawJob` -> `Job`: content hash, remote-type inference, per-source domain re-check |

@@ -42,6 +42,7 @@ _INDEXES: dict[str, list[tuple[list[tuple[str, int]], dict[str, Any]]]] = {
     ],
     APPLIED_JOBS_COLLECTION: [
         ([("applied_at", DESCENDING)], {}),
+        ([("user_id", ASCENDING), ("applied_at", DESCENDING)], {}),
     ],
     REJECTED_JOBS_COLLECTION: [
         # TTL: MongoDB deletes each document once its own expires_at has passed.

@@ -28,7 +28,10 @@ class JobDiscoveryState(TypedDict, total=False):
     # once per run by the service layer, read-only for every source node.
     browser_manager: Any
 
+    # The first user's profile (single-candidate consumers) and every user
+    # (matching/multi_user.py Candidate.to_state), in config order.
     candidate_profile: dict[str, Any]
+    candidates: list[dict[str, Any]]
     source_configs: list[dict[str, Any]]
 
     # --- written concurrently by per-source nodes; must use reducers ---

@@ -12,6 +12,8 @@ from jobEngine.graph.nodes import matching
 from jobEngine.matching import fit_score as fs
 from jobEngine.models.job import Job, JobMatchAnalysis, RequirementCheck, RuleEvaluation
 
+from .multi_user_helpers import multi_fake
+
 
 def _job(**overrides) -> Job:
     defaults = dict(
@@ -141,7 +143,7 @@ def llm(monkeypatch):
 
     monkeypatch.setattr(matching.LLMMatcher, "available", lambda self: True)
     monkeypatch.setattr(matching.LLMMatcher, "_get_structured_llm", lambda self: None)
-    monkeypatch.setattr(matching.LLMMatcher, "analyze", analyze)
+    monkeypatch.setattr(matching.LLMMatcher, "analyze", multi_fake(analyze))
     yield calls
     get_settings.cache_clear()
 

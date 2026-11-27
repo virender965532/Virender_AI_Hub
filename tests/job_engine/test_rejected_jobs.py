@@ -10,9 +10,12 @@ import pytest
 
 from jobEngine.config.settings import get_settings
 from jobEngine.graph.nodes import matching, source_discovery
-from jobEngine.matching.fit_score import profile_fingerprint
 from jobEngine.models.job import Job, JobMatchAnalysis, RequirementCheck
 from jobEngine.persistence import rejected_jobs, saved_jobs
+
+from jobEngine.matching.multi_user import candidates_fingerprint, candidates_from_state
+
+from .multi_user_helpers import multi_fake
 
 _DESCRIPTION = "Build Node.js and React services on AWS with TypeScript."
 
@@ -41,7 +44,7 @@ def llm(monkeypatch):
 
     monkeypatch.setattr(matching.LLMMatcher, "available", lambda self: True)
     monkeypatch.setattr(matching.LLMMatcher, "_get_structured_llm", lambda self: None)
-    monkeypatch.setattr(matching.LLMMatcher, "analyze", analyze)
+    monkeypatch.setattr(matching.LLMMatcher, "analyze", multi_fake(analyze))
     yield Fake
     get_settings.cache_clear()
 
@@ -65,8 +68,13 @@ def _run(jobs, profile, *, minimum=50):
     return asyncio.run(matching.matching_node(state))
 
 
+def _users_hash(profile):
+    """What the service stores rejections under (every user's profile + limits)."""
+    return candidates_fingerprint(candidates_from_state({"candidate_profile": profile.model_dump(mode="json")}))
+
+
 def _store(out, profile):
-    rejected_jobs.save_rejected_jobs(out["matched_jobs"], run_id="r1", profile_hash=profile_fingerprint(profile))
+    rejected_jobs.save_rejected_jobs(out["matched_jobs"], run_id="r1", profile_hash=_users_hash(profile))
 
 
 # --- store -----------------------------------------------------------------
@@ -179,7 +187,7 @@ def test_stored_restriction_wins_over_fresh_rules_verdict(reject_restricted, llm
     stored = {"job": _job("1", worldwide={**_restricted(), "method": "llm"}), "rejected": True,
               "match_score": 0.0, "recommendation": "reject",
               "rule_evaluation": {"passed": True, "rule_score": 50.0}}
-    rejected_jobs.save_rejected_jobs([stored], run_id="r1", profile_hash=profile_fingerprint(candidate_profile))
+    rejected_jobs.save_rejected_jobs([stored], run_id="r1", profile_hash=_users_hash(candidate_profile))
 
     fresh = _job("1", worldwide={"category": "needs_verification", "reason": "Remote", "method": "rules"})
     (matched,) = _run([fresh], candidate_profile)["matched_jobs"]

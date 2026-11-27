@@ -11,8 +11,8 @@ is classified into one of three types:
 | `out_of_scope` | "Best stock to buy?", "Capital of France?" | Exactly `I don't know.` |
 
 The knowledge source is the primary profile (`PA_PROFILE_PATH`) plus any
-supplementary sources (`PA_EXTRA_PROFILE_PATHS`, by default the LinkedIn
-export `Profile/Profile.pdf`). Sources are combined; when they contradict each
+supplementary sources (`PA_EXTRA_PROFILE_PATHS`, by default the resume
+`Profile/SeniorFullStackAIEngineer.pdf`). Sources are combined; when they contradict each
 other on a fact, the primary one wins.
 
 Every answer is checked by a separate **critic agent** that runs on a
@@ -90,7 +90,7 @@ OpenAI unavailable after retries ──► "Sorry, I'm unable to answer right no
 | `PA_ANSWER_MODEL` | `gpt-4o-mini` | |
 | `PA_CRITIC_MODEL` | `gpt-4o` | Must differ from `PA_ANSWER_MODEL`, otherwise startup fails. |
 | `PA_PROFILE_PATH` | `profile_assistant/data/profile.json` | Primary source. Relative paths resolve from the repo root. `.json`, `.md`, `.txt` or `.pdf`. |
-| `PA_EXTRA_PROFILE_PATHS` | `Profile/Profile.pdf` | Comma-separated supplementary sources. Set it empty to use only the primary. A missing file fails startup. |
+| `PA_EXTRA_PROFILE_PATHS` | `Profile/SeniorFullStackAIEngineer.pdf` | Comma-separated supplementary sources. Set it empty to use only the primary. A missing file fails startup. |
 | `PA_REDACT_CONTACT_DETAILS` | `true` | Removes phone numbers and email addresses from all sources before the model sees them |
 | `PA_MAX_REVISIONS` | `2` | Number of revise rounds after the first answer |
 | `PA_REQUEST_TIMEOUT` | `30` | Seconds per OpenAI call |
@@ -131,14 +131,14 @@ messages format (`[{"role": "user", "content": "..."}]`) or `[user, assistant]` 
 - A `.md`/`.txt` profile is used as-is; its first non-empty line is taken as the name.
 - A `.pdf` (for example LinkedIn's "Save to PDF") is converted to text and
   cleaned of page footers. To refresh the LinkedIn data, replace
-  `Profile/Profile.pdf` and reload.
+  `Profile/SeniorFullStackAIEngineer.pdf` and reload.
 - `profile.json` is the source of truth. Where a supplementary source gives a
   different title, date, number or duration, the `profile.json` value is used.
   Extra details from a supplementary source are still used.
 - For the most reliable answers, copy any useful supplementary-only detail
   into `profile.json`. Two sources that disagree can make the critic loop
   unstable and occasionally end in `I don't know.`. The non-conflicting
-  details of `Profile/Profile.pdf` are already in `profile.json`.
+  details of `Profile/SeniorFullStackAIEngineer.pdf` are already in `profile.json`.
 - Apply changes by restarting, or by calling `POST /api/reload-profile`. An
   invalid file is rejected and the previously loaded profile stays active.
 - Everything in the profile can end up in answers. Phone numbers and email

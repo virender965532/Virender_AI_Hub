@@ -16,7 +16,14 @@ from jobEngine.config.settings import EngineSettings
 from jobEngine.matching.llm_matcher import LLMCallMetrics, LLMMatcher
 from jobEngine.matching.rejection_analyzer import RejectionAnalyzer
 from jobEngine.matching.worldwide_llm import WorldwideReviewer
-from jobEngine.models.job import Job, JobEligibility, JobMatchAnalysis
+from jobEngine.models.job import (
+    CandidateFit,
+    CandidateVerdict,
+    Job,
+    JobEligibility,
+    MultiJobMatchAnalysis,
+    MultiRequirementCheck,
+)
 from llm_provider import get_chat_model, reset_caches
 
 from .test_graph_integration import _run, _source_cfg
@@ -34,9 +41,15 @@ def ollama(monkeypatch):
     settings_module.get_settings.cache_clear()
 
 
-def _analysis(visa_status="POSITIVE_EVIDENCE", visa_quotes=(_VISA_SENTENCE,)) -> JobMatchAnalysis:
-    return JobMatchAnalysis(
-        matched_skills=["Python", "LangGraph"], recommendation="strong_match", explanation="Strong LangGraph fit.",
+def _analysis(visa_status="POSITIVE_EVIDENCE", visa_quotes=(_VISA_SENTENCE,)) -> MultiJobMatchAnalysis:
+    """For the test users' one user, ``candidate`` (tests/job_engine/conftest.py)."""
+    return MultiJobMatchAnalysis(
+        requirements=[
+            MultiRequirementCheck(requirement=skill, tier="core",
+                                  verdicts=[CandidateVerdict(candidate="candidate", verdict="met")])
+            for skill in ("Python", "LangGraph")
+        ],
+        candidates=[CandidateFit(candidate="candidate", explanation="Strong LangGraph fit.")],
         eligibility=JobEligibility(
             visa_status=visa_status, visa_quotes=list(visa_quotes), relocation_support="NOT_MENTIONED",
             remote_status="REMOTE_UNCLEAR", india_category="needs_verification",
@@ -44,7 +57,7 @@ def _analysis(visa_status="POSITIVE_EVIDENCE", visa_quotes=(_VISA_SENTENCE,)) ->
     )
 
 
-def _serve(analysis: JobMatchAnalysis, seen: list[dict]):
+def _serve(analysis: MultiJobMatchAnalysis, seen: list[dict]):
     def handler(request: httpx.Request) -> httpx.Response:
         seen.append(json.loads(request.content))
         body = {
@@ -94,15 +107,15 @@ def test_matcher_structured_output_on_ollama(ollama, candidate_profile):
     _install(settings, _serve(_analysis(), seen))
 
     metrics = LLMCallMetrics()
-    result = LLMMatcher(settings).analyze(profile=candidate_profile, job=_job(), metrics=metrics)
+    result = LLMMatcher(settings).analyze(candidates=[("candidate", candidate_profile)], job=_job(), metrics=metrics)
 
-    assert isinstance(result, JobMatchAnalysis)
+    assert isinstance(result, MultiJobMatchAnalysis)
     assert result.eligibility.visa_status == "POSITIVE_EVIDENCE"  # schema/labels unchanged
     assert metrics.calls == 1 and metrics.prompt_tokens == 900 and metrics.completion_tokens == 300
     request = seen[0]
     assert request["model"] == "qwen3:8b" and request["think"] is False
     assert request["options"]["temperature"] == 0 and request["options"]["seed"] == 7
-    assert "eligibility" in request["format"]["properties"]  # the JobMatchAnalysis JSON schema
+    assert "eligibility" in request["format"]["properties"]  # the MultiJobMatchAnalysis JSON schema
     assert request["messages"][0]["role"] == "system"  # same prompts as on OpenAI
 
 
@@ -121,7 +134,7 @@ def test_matcher_repairs_invalid_output_on_ollama(ollama, candidate_profile):
 
     _install(settings, handler)
     metrics = LLMCallMetrics()
-    result = LLMMatcher(settings).analyze(profile=candidate_profile, job=_job(), metrics=metrics)
+    result = LLMMatcher(settings).analyze(candidates=[("candidate", candidate_profile)], job=_job(), metrics=metrics)
     assert result is not None and metrics.calls == 2 and metrics.retries == 1
     assert "did not match the required structured schema" in seen[1]["messages"][-1]["content"]
 
@@ -149,6 +162,7 @@ async def test_langgraph_workflow_runs_llm_matching_on_ollama(monkeypatch, ollam
     assert seen, "the graph's matching node should have called the Ollama model"
     assert result["status"] != "failed"
     job = result["jobs"][0]
-    assert job["llm_analysis"]["recommendation"] == "strong_match"
+    assert job["llm_analysis"]["recommendation"] == job["recommendation"] == "strong_match"
+    assert job["is_suitable"] == "ALL" and job["user_scores"]["candidate"]["llm_analysis"]
     assert job["llm_analysis"]["eligibility"]["visa_status"] == "NOT_MENTIONED"
     assert job["job"]["visa_remote"]["visa_status"] and job["job"]["visa_remote"]["remote_status"]

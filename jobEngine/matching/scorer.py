@@ -26,7 +26,7 @@ _ARCHITECTURE_KEYWORDS = {
 
 # Shared neutral midpoint for low-weight dimensions with sparse/no signal:
 # domain-vertical experience (section 3 "domain_experience") isn't reliably
-# derivable from Profile/Summary.txt without inventing categories, so it's
+# derivable from Profile/virenderKumarAIResume.txt without inventing categories, so it's
 # left unpopulated by the profile loader; and a job posting that simply
 # doesn't mention architecture/cloud terms isn't evidence against fit either.
 # A neutral midpoint avoids letting an evidence-free, low-weight dimension

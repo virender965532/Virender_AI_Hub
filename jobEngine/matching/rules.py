@@ -65,11 +65,12 @@ def _extract_required_years(job: Job) -> int | None:
 
 
 def _seniority_check(
-    job: Job, *, settings: EngineSettings
+    job: Job, *, settings: EngineSettings, candidate_years: float | None = None
 ) -> tuple[bool, str | None]:
     required_years = _extract_required_years(job)
     if required_years is not None:
-        candidate_years = settings.candidate_total_experience_years
+        if candidate_years is None:
+            candidate_years = settings.candidate_total_experience_years
         gap = required_years - candidate_years
         if gap > settings.max_negative_experience_gap_years:
             return False, (
@@ -81,8 +82,9 @@ def _seniority_check(
 
 
 def evaluate_rules(
-    job: Job, profile: CandidateProfile, *, settings: EngineSettings
+    job: Job, profile: CandidateProfile, *, settings: EngineSettings, candidate_years: float | None = None
 ) -> RuleEvaluation:
+    """``candidate_years`` (a user's experience) defaults to JOB_CANDIDATE_EXPERIENCE_YEARS."""
     reasons: list[str] = []
     candidate_tokens = skill_token_set(profile.all_skills())
     role_related = True
@@ -94,7 +96,7 @@ def evaluate_rules(
         )
         role_related = False
 
-    seniority_ok, seniority_reason = _seniority_check(job, settings=settings)
+    seniority_ok, seniority_reason = _seniority_check(job, settings=settings, candidate_years=candidate_years)
     if not seniority_ok:
         reasons.append(seniority_reason or "seniority mismatch")
 

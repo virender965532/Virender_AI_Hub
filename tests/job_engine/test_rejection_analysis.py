@@ -112,7 +112,7 @@ def test_analyzer_messages_wrap_untrusted_job_text(settings):
 def _applied(key="1"):
     saved_jobs.save_jobs_from_run({"run_id": "r1", "jobs": [_matched(key)]})
     saved_jobs.update_saved_job_status(f"linkedin:{key}", "applied")
-    return f"linkedin:{key}"
+    return f"candidate|linkedin:{key}"  # applied_key: one application per user
 
 
 def test_rejection_and_analysis_survive_a_fresh_snapshot():
@@ -120,7 +120,7 @@ def test_rejection_and_analysis_survive_a_fresh_snapshot():
     applied_jobs.set_rejected(key, True)
     applied_jobs.save_rejection_analysis(key, {"final_verdict": "weak_fit"})
     # Re-applying from Saved Jobs re-snapshots the job.
-    saved_jobs.update_saved_job_status(key, "applied")
+    saved_jobs.update_saved_job_status("linkedin:1", "applied")
     job = applied_jobs.get_applied_job(key)
     assert job["outcome"] == "rejected" and job["rejected_at"]
     assert job["rejection_analysis"] == {"final_verdict": "weak_fit"}
@@ -134,19 +134,23 @@ def test_rejection_and_analysis_survive_a_fresh_snapshot():
 def client(monkeypatch):
     from routes import remote_job_finder_routes as routes
 
-    calls = []
+    calls, profiles = [], []
 
     class FakeAnalyzer:
         def analyze(self, job, profile):
-            calls.append(job["saved_key"])
+            calls.append(job["applied_key"])
+            profiles.append(profile)
             return {**normalize(_analysis()), "evaluated_at": "2026-10-13T00:00:00+00:00", "model": "fake"}
 
     monkeypatch.setattr(routes, "_rejection_analyzer", FakeAnalyzer())
-    monkeypatch.setattr(routes, "load_candidate_profile", lambda: CandidateProfile())
+    # The analysis runs against the resume of the user who applied.
+    monkeypatch.setattr(routes, "load_user_profile", lambda user_id: CandidateProfile(
+        personal_information=PersonalInfo(name=user_id)))
     app = Flask(__name__)
     app.register_blueprint(routes.remote_job_finder_bp)
     c = app.test_client()
     c.calls = calls
+    c.profiles = profiles
     return c
 
 
@@ -157,6 +161,7 @@ def test_marking_rejected_evaluates_once_and_reevaluate_reruns(client):
     assert res["job"]["outcome"] == "rejected"
     assert res["job"]["rejection_analysis"]["final_verdict"] == "not_eligible"
     assert client.calls == [key]
+    assert client.profiles[0].personal_information.name == "candidate"
 
     # Unmark + mark again: the stored analysis is reused, no new call.
     client.post(f"/api/applied-jobs/{key}/rejected", json={"rejected": False})

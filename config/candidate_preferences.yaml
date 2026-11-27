@@ -1,7 +1,7 @@
 # What the candidate wants from a job — used by the rejection analysis on the
 # Applied Jobs page (jobEngine/matching/rejection_analyzer.py) to judge the
 # timezone, compensation, job-type, remote-type and work-authorization
-# dimensions. The resume (Profile/Summary.txt) does not say these things.
+# dimensions. The resume (Profile/virenderKumarAIResume.txt) does not say these things.
 #
 # Leave a value empty when you have no preference; the analysis then says
 # "Not stated in the profile" for that dimension instead of guessing.

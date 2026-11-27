@@ -69,6 +69,7 @@ def evaluate_matched_job(matched: MatchedJob, *, profile: CandidateProfile) -> G
 
     explanation_blob = " ".join(
         [matched.explanation, *matched.strengths, *matched.concerns]
+        + [t for m in matched.user_scores.values() for t in (m.explanation, *m.strengths, *m.concerns)]
     )
     checks.append(
         GuardrailCheck(

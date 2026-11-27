@@ -11,6 +11,8 @@ from jobEngine.config.settings import get_settings
 from jobEngine.graph.nodes import matching
 from jobEngine.models.job import Job, JobMatchAnalysis
 
+from .multi_user_helpers import multi_fake
+
 
 def _job(i: int) -> dict:
     return Job(
@@ -44,7 +46,7 @@ def test_llm_calls_overlap_and_results_stay_with_their_job(monkeypatch, candidat
 
     monkeypatch.setattr(matching.LLMMatcher, "available", lambda self: True)
     monkeypatch.setattr(matching.LLMMatcher, "_get_structured_llm", lambda self: None)
-    monkeypatch.setattr(matching.LLMMatcher, "analyze", fake_analyze)
+    monkeypatch.setattr(matching.LLMMatcher, "analyze", multi_fake(fake_analyze))
 
     state = {"validated_jobs": [_job(i) for i in range(1, 9)], "candidate_profile": candidate_profile.model_dump(mode="json"),
              "request": {"minimum_match_score": 0}}

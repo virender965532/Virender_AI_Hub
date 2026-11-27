@@ -188,7 +188,7 @@ docker run --rm -p 8000:8000 --shm-size=2g --env-file .env viru-ai-hub
 
 `jobEngine/` scrapes multiple configured job websites in parallel via
 Playwright, normalizes and deduplicates the results, and scores each job
-against `Profile/Summary.txt` using a rule + embedding + LLM pipeline with
+against `Profile/virenderKumarAIResume.txt` using a rule + embedding + LLM pipeline with
 an explainable, configurable score. Endpoints live under `/api/jobs/*`
 (`POST /api/jobs/search`, `GET /api/jobs/search/<run_id>`, `GET /api/jobs/sources`,
 `GET /api/jobs/health`, ...). Full docs: `docs/job_engine/`.

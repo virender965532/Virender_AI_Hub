@@ -1,4 +1,4 @@
-"""LoadCandidateProfile node."""
+"""LoadCandidateProfile node: every user's resume (``users:`` in config/job_sources.yaml)."""
 
 from __future__ import annotations
 
@@ -6,8 +6,9 @@ import logging
 from typing import Any
 
 from ...guardrails.input_guardrails import validate_candidate_profile
+from ...matching.multi_user import Candidate
 from ...models.errors import ErrorSeverity, ErrorType, WorkflowError
-from ...services.profile_loader import load_candidate_profile
+from ...services.profile_loader import load_user_profiles
 
 logger = logging.getLogger(__name__)
 
@@ -15,8 +16,8 @@ logger = logging.getLogger(__name__)
 async def profile_loader_node(state: dict[str, Any]) -> dict[str, Any]:
     run_id = state.get("run_id")
     try:
-        profile = load_candidate_profile()
-    except FileNotFoundError as exc:
+        pairs = load_user_profiles()
+    except (FileNotFoundError, ValueError) as exc:
         logger.error("profile_loader_node: %s", exc)
         return {
             "errors": [
@@ -34,22 +35,26 @@ async def profile_loader_node(state: dict[str, Any]) -> dict[str, Any]:
             "degraded_reason": "candidate profile could not be loaded",
         }
 
-    problems = validate_candidate_profile(profile)
-    errors = [
-        WorkflowError(
-            error_code="profile_validation_warning",
-            error_type=ErrorType.VALIDATION,
-            message=problem,
-            node="profile_loader",
-            severity=ErrorSeverity.MEDIUM,
-            run_id=run_id,
-        ).model_dump(mode="json")
-        for problem in problems
-    ]
-    logger.info(
-        "profile_loader_node: loaded profile for %r with %s skills (%s validation warning(s))",
-        profile.personal_information.name,
-        len(profile.all_skills()),
-        len(problems),
-    )
-    return {"candidate_profile": profile.model_dump(mode="json"), "errors": errors}
+    errors: list[dict[str, Any]] = []
+    for user, profile in pairs:
+        problems = validate_candidate_profile(profile)
+        errors += [
+            WorkflowError(
+                error_code="profile_validation_warning",
+                error_type=ErrorType.VALIDATION,
+                message=f"{user.id}: {problem}",
+                node="profile_loader",
+                severity=ErrorSeverity.MEDIUM,
+                run_id=run_id,
+            ).model_dump(mode="json")
+            for problem in problems
+        ]
+        logger.info(
+            "profile_loader_node: loaded user %r (%s years, %s skills, %s validation warning(s))",
+            user.id, profile.total_experience_years, len(profile.all_skills()), len(problems),
+        )
+    return {
+        "candidate_profile": pairs[0][1].model_dump(mode="json"),
+        "candidates": [Candidate.from_user(user, profile).to_state() for user, profile in pairs],
+        "errors": errors,
+    }

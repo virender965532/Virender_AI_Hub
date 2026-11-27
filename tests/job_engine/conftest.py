@@ -52,6 +52,28 @@ def _no_real_saved_jobs(monkeypatch):
     monkeypatch.setattr(source_discovery, "list_saved_jobs", lambda: [])
 
 
+TEST_USERS_YAML = """
+users:
+  - id: candidate
+    name: Test Candidate
+    resume: Profile/virenderKumarAIResume.txt
+"""
+
+
+@pytest.fixture(autouse=True)
+def _test_users(tmp_path, monkeypatch):
+    """One user, ``candidate`` (the matching node's fallback id), read from a temp file:
+    tests never depend on the real users in config/job_sources.yaml."""
+    from jobEngine.config import users
+    from jobEngine.persistence import applied_jobs
+
+    path = tmp_path / "job_sources_users.yaml"
+    path.write_text(TEST_USERS_YAML, encoding="utf-8")
+    monkeypatch.setattr(users, "JOB_SOURCES_CONFIG_PATH", path)
+    monkeypatch.setattr(applied_jobs, "_migrated", False)
+    return path
+
+
 @pytest.fixture()
 def settings():
     get_settings.cache_clear()

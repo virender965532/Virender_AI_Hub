@@ -1,7 +1,7 @@
-"""Candidate profile schema — normalized representation of Profile/Summary.txt.
+"""Candidate profile schema — normalized representation of Profile/virenderKumarAIResume.txt.
 
 Nothing here is hand-authored candidate data; ``jobEngine/services/profile_loader.py``
-parses the real ``Profile/Summary.txt`` file at runtime into these models. If a
+parses the real ``Profile/virenderKumarAIResume.txt`` file at runtime into these models. If a
 section is missing/unparseable it is left empty rather than guessed, per the
 "no invented skills/experience" requirement.
 """
@@ -121,9 +121,12 @@ class CandidateProfile(BaseModel):
 
         if self.projects:
             lines.append("Key projects:")
+            previous_org = None
             for p in self.projects:
                 stack = f" — {', '.join(p.tech_stack)}" if p.tech_stack else ""
-                org = f" [{p.organization}]" if p.organization else ""
+                # Bullets of one project share its org/stack line: print it once (fewer tokens).
+                org = f" [{p.organization}]" if p.organization and p.organization != previous_org else ""
+                previous_org = p.organization
                 lines.append(f"  - {p.name}{org}{stack}")
 
         if self.domain_experience:

@@ -5,9 +5,18 @@ import os
 import sys
 
 from dotenv import load_dotenv
-from flask import Flask
 
-from llm_provider import log_startup_status
+# First, before any project import reads os.environ (jobApplyPro.config reads
+# JOB_APPLY_RESUME_FILE at import time), and with override=True: .env is the source
+# of truth. Without override, values a terminal inherited earlier win — VS Code's
+# "python.terminal.useEnvFile" copies .env into a terminal when it opens, so a later
+# .env edit was ignored until the terminal was closed. (In Docker .env is not in the
+# image; compose's env_file supplies the same values, so this is a no-op there.)
+load_dotenv(override=True)
+
+from flask import Flask  # noqa: E402
+
+from llm_provider import log_startup_status  # noqa: E402
 
 # Scraped job text is full of non-cp1252 characters (₹, ē, emoji); on a Windows
 # console a stray print() of it would otherwise raise UnicodeEncodeError mid-run.
@@ -23,8 +32,6 @@ from resumeIntel.api.routes import resume_intel_bp
 from profile_assistant import register_profile_assistant
 from code_assistant import register_code_assistant
 from stock_finder import register_stock_finder
-
-load_dotenv()
 
 
 def setup_logging() -> None:

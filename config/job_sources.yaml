@@ -1,5 +1,7 @@
 # Job source configuration for the AI Job Discovery & Matching Engine.
 #
+# Also lists the users jobs are matched for (``users:`` below).
+#
 # Add a new source by adding one entry here + implementing/registering its
 # adapter (see docs/job_engine/SOURCE_ADAPTER_GUIDE.md) — the LangGraph
 # builder creates the corresponding node dynamically. No core graph changes.
@@ -29,13 +31,48 @@
 #                       by an earlier run, is older than max_posted_age_hours, or is excluded.
 #   max_jobs/max_pages — hard caps enforced by guardrails, independent of what the site offers
 
+# People every job is matched for (jobEngine/config/users.py). One LLM call per job
+# judges the job for every user it can suit; each user gets their own score, and the
+# job's is_suitable says who it fits: ALL, or one user's label (VIRENDER / SHUBHAM).
+# Add a person by adding an entry + their resume (same layout as the existing ones:
+# ALL-CAPS section headers, "Category:" skill lines with comma-separated skills).
+#
+# Fields:
+#   id                  — unique lowercase slug (used in the API, ?user=<id>)
+#   name / label        — display name / tag shown in is_suitable and the email (default: ID)
+#   resume              — resume text file, relative to the project root
+#   experience_years    — overrides the years read from the resume
+#   max_required_years  — a job whose minimum required years is above this is not suitable
+#                         ("3-5 years" has minimum 3). The check runs before the LLM, so
+#                         such a job never costs tokens for this user. Omit = no limit.
+#   min_match_score     — optional per-user minimum score (raises the run's minimum)
+#   reject_if_core_missing — not suitable when a core requirement is missing (default true)
+#   enabled             — false skips the user entirely
+users:
+  - id: virender
+    name: Virender Kumar
+    label: VIRENDER
+    resume: Profile/virenderKumarAIResume.txt
+    # Full stack + AI, 8 years: suitable for jobs asking up to 8 years.
+    experience_years: 8
+    max_required_years: 8
+
+  - id: shubham
+    name: Shubham Pandey
+    label: SHUBHAM
+    resume: Profile/shubhamPandeyResume.txt
+    # AI / ML / Python engineer, 3 years: postings asking more than 3 years (e.g. "5+ years")
+    # get his profile rejected, so they are not suitable; "3-5 years" postings are.
+    experience_years: 3
+    max_required_years: 3
+
 job_sources:
   - id: linkedin
     name: LinkedIn
     enabled: true
     base_url: "https://www.linkedin.com"
     search_urls:
-      - "https://www.linkedin.com/jobs/search-results/?currentJobId=4494985860&keywords=Full%20Stack%20Developer%20OR%20Full%20Stack%20Engineer%20OR%20AI%20Engineer%20OR%20Generative%20AI%20Engineer%20OR%20Software%20Engineer%20OR%20Backend%20Engineer&origin=JOB_SEARCH_PAGE_JOB_FILTER&referralSearchId=nzdSGa5WNcb9VClSk9aNHA%3D%3D&geoId=102890719&f_TPR=r86400&f_SAL=f_SA_id_225001%3A272001%24f_SA_id_226001%3A273001%2C274001"
+      - "https://www.linkedin.com/jobs/search-results/?currentJobId=4494985860&keywords=Full%20Stack%20Developer%20OR%20Full%20Stack%20Engineer%20OR%20AI%20Engineer%20OR%20Generative%20AI%20Engineer%20OR%20Software%20Engineer%20OR%20Backend%20Engineer&origin=JOB_SEARCH_PAGE_JOB_FILTER&referralSearchId=FMOhFs5PtkgjVX5d23NIRQ%3D%3D&geoId=102890719&f_TPR=r86400&f_SAL=f_SA_id_225001%3A272001"
       # - "https://www.linkedin.com/jobs/search-results/?currentJobId=4494985860&keywords=Full%20Stack%20Developer%20OR%20Full%20Stack%20Engineer%20OR%20AI%20Engineer%20OR%20Generative%20AI%20Engineer%20OR%20Software%20Engineer%20OR%20Backend%20Engineer&origin=JOB_SEARCH_PAGE_JOB_FILTER&referralSearchId=vs%2FZIwGX9%2BFdr4VneM5mrA%3D%3D&geoId=102890719&f_TPR=r86400&f_SAL=f_SA_id_225001%3A272001%24f_SA_id_226001%3A273001%2C274001"
       # - "https://www.linkedin.com/jobs/search-results/?currentJobId=4491667591&keywords=Full%20Stack%20Developer%20OR%20Full%20Stack%20Engineer%20OR%20AI%20Engineer%20OR%20Generative%20AI%20Engineer%20OR%20Software%20Engineer%20OR%20Backend%20Engineer&origin=JOB_SEARCH_PAGE_LOCATION_AUTOCOMPLETE&referralSearchId=IBUXZ%2F9egmLsGQwHFNet%2Bg%3D%3D&geoId=106204383&f_TPR=r86400&f_SAL=f_SA_id_226001%3A272015"
       # - "https://www.linkedin.com/jobs/search-results/?currentJobId=4491653919&keywords=Full%20Stack%20Developer%20OR%20Full%20Stack%20Engineer%20OR%20AI%20Engineer%20OR%20Generative%20AI%20Engineer%20OR%20Software%20Engineer%20OR%20Backend%20Engineer&origin=JOB_SEARCH_PAGE_LOCATION_AUTOCOMPLETE&referralSearchId=IBUXZ%2F9egmLsGQwHFNet%2Bg%3D%3D&geoId=102454443&f_TPR=r86400&f_SAL=f_SA_id_226001%3A272015"

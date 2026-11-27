@@ -325,6 +325,8 @@ from jobEngine.matching.visa_remote import apply_llm_eligibility  # noqa: E402
 from jobEngine.models.job import JobEligibility, JobMatchAnalysis  # noqa: E402
 from jobEngine.models.profile import CandidateProfile  # noqa: E402
 
+from .multi_user_helpers import multi_fake
+
 
 def _read(**kw):
     base = dict(visa_status="NOT_MENTIONED", relocation_support="NOT_MENTIONED", remote_status="NOT_MENTIONED",
@@ -373,7 +375,7 @@ def test_one_llm_call_per_job_and_no_separate_worldwide_review(worldwide_on, mon
 
     monkeypatch.setattr(matching.LLMMatcher, "available", lambda self: True)
     monkeypatch.setattr(matching.LLMMatcher, "_get_structured_llm", lambda self: None)
-    monkeypatch.setattr(matching.LLMMatcher, "analyze", analyze)
+    monkeypatch.setattr(matching.LLMMatcher, "analyze", multi_fake(analyze))
     monkeypatch.setattr(matching.WorldwideReviewer, "available", lambda self: True)
     monkeypatch.setattr(matching.WorldwideReviewer, "review", no_second_call)
     state = {"validated_jobs": [job], "request": {"minimum_match_score": 50},

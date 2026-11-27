@@ -30,7 +30,7 @@ def test_upsert_dedupes_by_source_job_id_and_keeps_status():
     added = saved_jobs.save_jobs_from_run({"run_id": "r2", "jobs": [_matched("1", 72, title="Backend Engineer II")]})
     assert added == 0
 
-    by_key = {j["saved_key"]: j for j in saved_jobs.list_saved_jobs()}
+    by_key = {j["saved_key"]: j for j in saved_jobs.list_saved_job_views()}
     assert len(by_key) == 2
     job = by_key["linkedin:1"]
     assert job["match_score"] == 72
@@ -65,10 +65,10 @@ def test_applied_at_is_stamped_kept_across_runs_and_cleared():
     assert saved_jobs.update_saved_job_status("linkedin:1", "applied")["applied_at"] == stamped
 
     saved_jobs.save_jobs_from_run({"run_id": "r2", "jobs": [_matched("1", 70)]})
-    job = saved_jobs.list_saved_jobs()[0]
+    job = saved_jobs.list_saved_job_views()[0]
     assert (job["status"], job["applied_at"]) == ("applied", stamped)
 
-    assert "applied_at" not in saved_jobs.update_saved_job_status("linkedin:1", "interested")
+    assert saved_jobs.update_saved_job_status("linkedin:1", "interested")["applied_at"] is None
 
 
 def _iso(hours_ago):

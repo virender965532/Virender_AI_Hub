@@ -390,6 +390,76 @@ class JobMatchAnalysis(BaseModel):
     eligibility: JobEligibility | None = None
 
 
+class CandidateVerdict(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    candidate: str = Field(description="The candidate id exactly as given in the CANDIDATE PROFILES header.")
+    verdict: FitVerdict = Field(
+        description="met = shown in this candidate's profile; partial = related or weaker experience; missing = not in it."
+    )
+
+
+class MultiRequirementCheck(BaseModel):
+    """One job requirement, judged once per candidate."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    requirement: str = Field(description="The requirement, short, copied or condensed from the job.")
+    tier: FitTier = Field(
+        description="core = central to the role / must-have; required = asked for; preferred = nice to have / a plus."
+    )
+    verdicts: list[CandidateVerdict] = Field(description="One verdict per candidate, every candidate listed.")
+
+
+class CandidateFit(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    candidate: str = Field(description="The candidate id.")
+    strengths: list[str] = Field(default_factory=list, description="At most 3 short points.")
+    concerns: list[str] = Field(
+        default_factory=list,
+        description="At most 3 short, honest concerns grounded in the evidence (e.g. a seniority gap, a missing core skill).",
+    )
+    explanation: str = Field(default="", max_length=600, description="One or two sentences.")
+
+
+class MultiJobMatchAnalysis(BaseModel):
+    """Structured LLM output: one job judged for several candidates in a single call.
+    ``for_candidate`` turns it into the single-candidate ``JobMatchAnalysis`` that the
+    scoring (``matching/fit_score.py``) and the UI use. Matched / missing skills are
+    derived from the verdicts in code, so the model doesn't spend tokens repeating them."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    requirements: list[MultiRequirementCheck] = Field(
+        default_factory=list,
+        description=(
+            "Every distinct skill / technology / responsibility requirement of the job, one entry each, "
+            "judged for every candidate. Leave out years-of-experience, location and work-authorization lines."
+        ),
+    )
+    candidates: list[CandidateFit] = Field(default_factory=list, description="One entry per candidate.")
+    eligibility: JobEligibility | None = None
+
+    def for_candidate(self, candidate_id: str) -> JobMatchAnalysis:
+        requirements: list[RequirementCheck] = []
+        for req in self.requirements:
+            verdict = next((v.verdict for v in req.verdicts if v.candidate == candidate_id), "missing")
+            requirements.append(RequirementCheck(requirement=req.requirement, tier=req.tier, verdict=verdict))
+        fit = next((c for c in self.candidates if c.candidate == candidate_id), None) or CandidateFit(candidate=candidate_id)
+        return JobMatchAnalysis(
+            requirements=requirements,
+            matched_skills=[r.requirement for r in requirements if r.verdict == "met"],
+            missing_required_skills=[r.requirement for r in requirements if r.verdict == "missing" and r.tier != "preferred"],
+            strengths=fit.strengths[:3],
+            concerns=fit.concerns[:3],
+            # Placeholder: the shown recommendation is always derived from the computed score.
+            recommendation="possible_match",
+            explanation=fit.explanation[:600],
+            eligibility=self.eligibility,
+        )
+
+
 class RuleEvaluation(BaseModel):
     """Output of the deterministic hard-rejection / mandatory-skill rule stage."""
 
@@ -427,6 +497,29 @@ class ScoreBreakdown(BaseModel):
     formula_version: str = ""
 
 
+class UserMatch(BaseModel):
+    """One user's view of a job: their score, analysis and whether it suits them."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    user_id: str
+    label: str = ""
+    name: str = ""
+    match_score: float = Field(default=0.0, ge=0, le=100)
+    recommendation: Recommendation = "reject"
+    suitable: bool = False
+    # Why the job doesn't suit this user (experience above their limit, score too low, ...).
+    reason: str = ""
+    rule_evaluation: RuleEvaluation | None = None
+    llm_analysis: JobMatchAnalysis | None = None
+    score_breakdown: ScoreBreakdown | None = None
+    matched_skills: list[str] = Field(default_factory=list)
+    missing_required_skills: list[str] = Field(default_factory=list)
+    strengths: list[str] = Field(default_factory=list)
+    concerns: list[str] = Field(default_factory=list)
+    explanation: str = ""
+
+
 class MatchedJob(BaseModel):
     """Final, ranked, explainable job record — what the API returns."""
 
@@ -446,6 +539,11 @@ class MatchedJob(BaseModel):
     explanation: str = ""
     rejected: bool = False
     rejection_reason: str | None = None
+    # Who the job suits (config/users.py): "ALL", one user's label, or "NONE" (rejected).
+    # The top-level score/analysis above are those of the best-scoring suitable user.
+    is_suitable: str = "ALL"
+    suitable_for: list[str] = Field(default_factory=list)
+    user_scores: dict[str, UserMatch] = Field(default_factory=dict)
 
 
 class GuardrailCheck(BaseModel):

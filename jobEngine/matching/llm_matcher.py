@@ -2,11 +2,15 @@
 
 Uses ``with_structured_output`` on the configured provider's chat model
 (``llm_provider.get_chat_model``: OpenAI or Ollama) so the model's response is always
-parsed into ``JobMatchAnalysis`` or rejected — there is no free-form output
+parsed into ``MultiJobMatchAnalysis`` or rejected — there is no free-form output
 path. On a malformed/invalid response the call is retried once with an
 explicit repair instruction; if it still fails, the caller treats this job
 as "LLM analysis unavailable" (rule + embedding scores still apply) rather
 than crashing the run (section 13: parse -> validate -> repair -> reject).
+
+One call judges the job for every candidate passed in (``matching/multi_user.py``):
+the job text is sent once, and the system prompt + candidate profiles come first so
+OpenAI's automatic prompt caching bills that shared prefix at the cached rate.
 """
 
 from __future__ import annotations
@@ -20,7 +24,7 @@ from llm_provider import get_chat_model, llm_configured, resolve_model
 
 from ..config.settings import EngineSettings, get_settings
 from ..guardrails.prompt_injection import detect_suspicious_patterns, wrap_untrusted_content
-from ..models.job import Job, JobMatchAnalysis
+from ..models.job import Job, MultiJobMatchAnalysis
 from ..models.profile import CandidateProfile
 from .fit_score import fingerprint
 
@@ -79,7 +83,7 @@ class LLMMatcher:
             self._user_template,
             resolve_model(self.settings.openai_model),
             self.settings.prompt_version,
-            json.dumps(JobMatchAnalysis.model_json_schema(), sort_keys=True),
+            json.dumps(MultiJobMatchAnalysis.model_json_schema(), sort_keys=True),
         )
 
     def available(self) -> bool:
@@ -96,10 +100,18 @@ class LLMMatcher:
                 temperature=0,
                 seed=_SEED,
             )
-            self._structured_llm = base.with_structured_output(JobMatchAnalysis, include_raw=True)
+            self._structured_llm = base.with_structured_output(MultiJobMatchAnalysis, include_raw=True)
         return self._structured_llm
 
-    def _build_messages(self, *, profile: CandidateProfile, job: Job, repair_hint: str = "") -> list[dict[str, str]]:
+    @staticmethod
+    def _profiles_block(candidates: list[tuple[str, CandidateProfile]]) -> str:
+        return "\n\n".join(
+            f"### CANDIDATE id={candidate_id}\n{profile.to_llm_context()}" for candidate_id, profile in candidates
+        )
+
+    def _build_messages(
+        self, *, candidates: list[tuple[str, CandidateProfile]], job: Job, repair_hint: str = ""
+    ) -> list[dict[str, str]]:
         system = self._system_template.format(prompt_version=self.settings.prompt_version)
 
         job_text = "\n".join(
@@ -112,7 +124,8 @@ class LLMMatcher:
             ]
         )
         user = self._user_template.format(
-            candidate_profile=profile.to_llm_context(),
+            candidate_ids=", ".join(candidate_id for candidate_id, _ in candidates),
+            candidate_profiles=self._profiles_block(candidates),
             job_title=job.title,
             job_company=job.company,
             job_location=job.location or "not specified",
@@ -125,10 +138,12 @@ class LLMMatcher:
         return [{"role": "system", "content": system}, {"role": "user", "content": user}]
 
     def analyze(
-        self, *, profile: CandidateProfile, job: Job, metrics: LLMCallMetrics
-    ) -> JobMatchAnalysis | None:
-        if not self.available():
+        self, *, candidates: list[tuple[str, CandidateProfile]], job: Job, metrics: LLMCallMetrics
+    ) -> MultiJobMatchAnalysis | None:
+        """``candidates``: (id, profile) pairs, all judged in this one call."""
+        if not self.available() or not candidates:
             return None
+        ids = {candidate_id for candidate_id, _ in candidates}
 
         suspicious = detect_suspicious_patterns(job.description)
         if suspicious:
@@ -141,7 +156,7 @@ class LLMMatcher:
 
         repair_hint = ""
         for attempt in range(1 + self.settings.openai_max_retries):
-            messages = self._build_messages(profile=profile, job=job, repair_hint=repair_hint)
+            messages = self._build_messages(candidates=candidates, job=job, repair_hint=repair_hint)
             metrics.calls += 1
             t0 = time.perf_counter()
             try:
@@ -170,6 +185,11 @@ class LLMMatcher:
                 )
 
             if parsed is not None and parsing_error is None:
+                # Not retried (a retry costs a whole call): a candidate the model skipped just
+                # gets no strengths/explanation, and a skipped verdict counts as "missing".
+                missing = ids - {c.candidate for c in parsed.candidates}
+                if missing:
+                    logger.warning("LLM matching for %r skipped candidate(s) %s", job.title, sorted(missing))
                 return parsed
 
             metrics.retries += 1

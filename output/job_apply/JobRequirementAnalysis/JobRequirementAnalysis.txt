@@ -1,68 +1,71 @@
-### Job Breakdown: Python Developer (Cloud + AI + React.js) at Info Origin Inc.
+Here’s a detailed breakdown of the job requirement for the Front-end Developer (React) position at Ridder:
 
-#### Key Responsibilities:
-1. **Application Development**: 
-   - Build scalable and high-performance applications using Python and React.js.
-2. **Cloud Solutions**: 
-   - Develop cloud-native applications on platforms like AWS, Azure, or GCP.
-3. **API Development**: 
-   - Design and integrate REST APIs and microservices.
-4. **AI Integration**: 
-   - Contribute to developing AI-powered applications, including Generative AI applications.
-5. **Collaboration**: 
-   - Work closely with engineering, cloud, and AI teams to ensure cohesive integration and functionality across platforms.
+### Key Responsibilities:
+1. **Front-end Development**:
+   - Build the front-end architecture using React and TypeScript.
+   - Create fast, responsive interfaces from Figma designs.
+   - Develop reusable components and establish a scalable design system.
 
-#### Required Skills:
+2. **API Integration**:
+   - Connect APIs and visualize real-time data for greenhouse management.
 
-**Hard Skills:**
-- **Programming**: Proficient in Python development.
-- **Front-End Frameworks**: Experience with React.js, JavaScript, HTML, and CSS.
-- **API & Microservices**: Knowledge in developing REST APIs and microservices architectures.
-- **Cloud Platforms**: Expertise in AWS, Azure, or GCP for cloud-native development.
-- **AI/ML Knowledge**: Familiarity with AI/ML concepts and frameworks. 
+3. **Mobile/PWA Development**:
+   - Implement mobile functionalities and utilize AI tools like Claude Code for development acceleration.
 
-**Soft Skills:**
-- **Collaboration**: Ability to work effectively in cross-functional teams.
-- **Problem-Solving**: Aptitude for identifying and resolving technical issues.
-- **Adaptability**: Willingness to learn and adapt to new technologies.
-- **Communication**: Strong verbal and written communication skills to articulate ideas effectively.
+4. **Quality Assurance**:
+   - Ensure quality through testing, code reviews, and performance/accessibility checks.
 
-#### Seniority Level:
-- **Mid-Senior Level**: The position requires 5+ years of experience, indicating a need for advanced skill levels and the ability to independently manage tasks.
+5. **Collaboration**:
+   - Work collaboratively with UI/UX lead and Backend Software Architect.
+   - Participate in technical decision-making for the front-end.
 
-#### Mandatory Qualifications:
-- 5+ years of experience in Python development.
-- Proficiency in React.js and associated web technologies.
-- Experience with cloud platforms such as AWS, Azure, or GCP.
-- Knowledge of REST APIs and Microservices.
+### Required Skills:
+#### Hard Skills:
+- **Proficient in React and TypeScript** (3–6 years of experience).
+- **Experience in web applications**: Particularly in B2B SaaS environments.
+- **Figma to Code**: Ability to convert Figma designs into responsive applications effectively.
+- **Knowledge of Design Systems**: Familiarity with scalable design systems and creating reusable UI components.
+- **API Integration Skills**: Capability to connect and manipulate APIs.
+- **Understanding of Testing Practices**: Experience with testing frameworks and performance analysis is required.
+  
+#### Soft Skills:
+- **Independence**: A self-starter attitude with the ability to work autonomously.
+- **Communication**: Excellent communication skills, particularly in English; Dutch is a plus.
+- **Team Collaboration**: Ability to work as part of a small, international team.
 
-#### Nice-to-Have Qualifications:
-- Familiarity with frameworks like TensorFlow, PyTorch, and Scikit-Learn for AI/ML applications.
-- Experience with containerization and orchestration tools such as Docker and Kubernetes.
-- Understanding of CI/CD processes.
-- Background in Full-Stack development using Python and React.js.
-- Knowledge of Generative AI and Large Language Models (LLMs).
+### Seniority Level:
+- **Mid-Level**: Requires 3–6 years of professional experience, indicating a need for some level of expertise but not necessarily a senior role.
 
-#### Suggested Interview Topics:
-1. **Technical Assessment**:
-   - Solve coding problems or design challenges related to Python development.
-   - Discuss previous projects involving cloud-native applications.
-   - Explain REST API and microservices architecture and demonstrate through examples.
+### Mandatory vs Nice-to-Have Qualifications:
+- **Mandatory**:
+  - 3–6 years of experience in React and TypeScript.
+  - Proven ability to translate Figma designs into functional applications.
+  - Background in developing web applications for production, preferably in B2B contexts.
+  - Experience with API integration and quality assurance processes.
+  
+- **Nice-to-Have**:
+  - Familiarity with AI programming tools (e.g., Claude Code).
+  - Knowledge of the Dutch language.
+  - Experience with mobile/PWA features.
 
-2. **AI/ML Experience**:
-   - Describe any projects involving AI/ML and the technologies used.
-   - Discuss issues faced in integration of AI into applications.
+### Suggested Interview Topics:
+1. **Technical Knowledge**:
+   - Discuss specific projects using React and TypeScript.
+   - Validate experience with Figma and how they approach design translation to code.
 
-3. **React.js**:
-   - Talk about experiences with React.js and the development of front-end components.
-   - Discuss the state management techniques used in React applications.
+2. **Problem-Solving**:
+   - Present scenarios involving API integration challenges or performance issues.
 
-4. **Cloud Technologies**:
-   - Explain cloud services used (AWS/Azure/GCP) and their advantages.
-   - Talk about strategies for optimizing applications for the cloud.
+3. **Testing and Quality Assurance**:
+   - Talk about methods used for testing front-end applications and ensuring accessibility.
 
-5. **Soft Skills**:
-   - Describe scenarios demonstrating teamwork and collaboration in projects.
-   - Discuss approaches taken to overcome significant challenges in previous roles.
+4. **Collaboration**:
+   - Explore past experiences working with UI/UX and backend teams to understand integration points.
 
-This breakdown helps prospective candidates prepare thoroughly for the role, ensuring they focus on the most critical areas during the application and interview process.
+5. **Use of Modern Tools**:
+   - Inquire about familiarity with AI tools, including how they might leverage these in their development process.
+
+6. **Design Systems**:
+   - Ask about experience creating or contributing to scalable design systems.
+
+This breakdown provides a comprehensive overview of what Ridder is seeking in a Front-end Developer and serves as a foundation for candidates preparing for an interview or assessing their fit for the role.

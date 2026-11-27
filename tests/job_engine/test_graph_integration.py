@@ -234,21 +234,22 @@ async def test_saved_jobs_reuse_stored_analysis_without_rescoring(monkeypatch):
     configs = [_source_cfg("many_a", "_test_many_adapter")]
     first = (await _run(configs, request={"max_jobs": 2, "max_results": 500, "minimum_match_score": 0}))["final_result"]
     cached = dict(first["jobs"][0])
+    analysis = {
+        "requirements": [{"requirement": "Mainframe COBOL batch jobs", "tier": "core", "verdict": "partial"}],
+        "recommendation": "strong_match", "explanation": "stored analysis",
+    }
     cached.update(
         saved_key=saved_job_key(cached),
         match_score=88.0,
         recommendation="strong_match",
         explanation="stored analysis",
-        llm_analysis={
-            "requirements": [{"requirement": "Mainframe COBOL batch jobs", "tier": "core", "verdict": "partial"}],
-            "recommendation": "strong_match", "explanation": "stored analysis",
-        },
+        llm_analysis=analysis,
+        user_scores={"candidate": {
+            "user_id": "candidate", "match_score": 88.0, "recommendation": "strong_match", "suitable": True,
+            "llm_analysis": analysis, "explanation": "stored analysis",
+        }},
     )
     monkeypatch.setattr(matching, "list_saved_jobs", lambda: [cached])
-
-    rule_calls = []
-    real_evaluate = matching.evaluate_rules
-    monkeypatch.setattr(matching, "evaluate_rules", lambda job, *a, **kw: rule_calls.append(job.title) or real_evaluate(job, *a, **kw))
 
     second = (await _run(configs, request={"max_jobs": 2, "max_results": 500, "minimum_match_score": 0}))["final_result"]
     reused = next(j for j in second["jobs"] if saved_job_key(j) == cached["saved_key"])
@@ -258,7 +259,7 @@ async def test_saved_jobs_reuse_stored_analysis_without_rescoring(monkeypatch):
     assert reused["match_score"] == reused["score_breakdown"]["score"] != 88.0
     assert reused["explanation"] == "stored analysis"
     assert second["metrics"]["jobs_reused_from_saved"] == 1
-    assert rule_calls == [j["job"]["title"] for j in second["jobs"] if saved_job_key(j) != cached["saved_key"]]
+    assert reused["user_scores"]["candidate"]["match_score"] == reused["match_score"]
 
     # The current request's minimum still applies to a reused job.
     high_bar = (await _run(configs, request={"max_jobs": 2, "max_results": 500, "minimum_match_score": 95}))["final_result"]

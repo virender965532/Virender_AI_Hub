@@ -9,6 +9,11 @@
  * only drops the job from the applied list. There each job can be marked
  * rejected; that (or Re-evaluate) runs the stored LLM rejection analysis,
  * which is then shown from the saved job without another call.
+ *
+ * Users (``users:`` in config/job_sources.yaml): the "Person" selector (#sj-user,
+ * remembered in ?user=) loads one user's view — only the jobs that suit them, with
+ * their score and status — or "All" (default): every job, its ``is_suitable`` tag,
+ * every user's score, and a status dropdown per suitable user.
  */
 (function () {
   "use strict";
@@ -18,6 +23,7 @@
     interested: "Interested",
     applied: "Applied",
     not_interested: "Not interested",
+    mixed: "Mixed (differs per person)",
   };
   var RECOMMENDATION_LABELS = {
     strong_match: "Strong match",
@@ -50,7 +56,18 @@
     statuses = Object.keys(STATUS_LABELS);
   }
 
+  var users = [];
+  var usersNode = document.getElementById("sj-users");
+  try {
+    users = usersNode ? JSON.parse(usersNode.textContent || "[]") : [];
+  } catch (e) {
+    users = [];
+  }
+  var USER_BY_ID = {};
+  users.forEach(function (u) { USER_BY_ID[u.id] = u; });
+
   var els = {
+    user: document.getElementById("sj-user"),
     search: document.getElementById("sj-search"),
     recommendation: document.getElementById("sj-recommendation"),
     status: document.getElementById("sj-status-filter"),
@@ -106,6 +123,45 @@
     return String(s || "").replace(/_/g, " ").replace(/\b\w/g, function (c) { return c.toUpperCase(); });
   }
 
+  // --- users ------------------------------------------------------------------
+
+  /** The selected user id, or "all". */
+  function currentUser() {
+    return els.user ? els.user.value || "all" : "all";
+  }
+
+  function allMode() {
+    return currentUser() === "all";
+  }
+
+  function userLabel(id) {
+    var u = USER_BY_ID[id];
+    return u ? u.label : String(id || "").toUpperCase();
+  }
+
+  function userName(id) {
+    var u = USER_BY_ID[id];
+    return u ? u.name : id;
+  }
+
+  /** Users the job suits (older saves: whatever the server filled in). */
+  function suitableUsers(saved) {
+    return saved.suitable_for || [];
+  }
+
+  /** Status of one user (All view) — "new" when never set. */
+  function statusOf(saved, userId) {
+    return (saved.status_by_user || {})[userId] || "new";
+  }
+
+  /** The All view's shared status, as the server computes it (saved_jobs.user_view). */
+  function combinedStatus(saved) {
+    var seen = {};
+    suitableUsers(saved).forEach(function (u) { seen[statusOf(saved, u)] = true; });
+    var keys = Object.keys(seen);
+    return keys.length === 1 ? keys[0] : keys.length ? "mixed" : "new";
+  }
+
   function isApplied(saved) {
     return saved.status === "applied" ? 1 : 0;
   }
@@ -151,7 +207,10 @@
 
   // --- filters -------------------------------------------------------------
 
-  function fillSelect(select, values, labelFn) {
+  function fillSelect(select, values, labelFn, reset) {
+    if (reset) {
+      while (select.options.length > 1) select.remove(1);
+    }
     values.forEach(function (v) {
       var opt = el("option", null, labelFn(v));
       opt.value = v;
@@ -239,7 +298,8 @@
       stat("Rejected", allJobs.filter(isRejected).length);
       stat("Evaluated", allJobs.filter(function (s) { return !!s.rejection_analysis; }).length);
     }
-    if (allJobs.length) {
+    // Saved jobs are shared by every user: "remove all" only from the All view.
+    if (allJobs.length && (APPLIED_MODE || allMode())) {
       var clearBtn = el("button", "btn btn--ghost sj-clear", MODE.removeAllLabel);
       clearBtn.type = "button";
       clearBtn.addEventListener("click", function () { removeAll(clearBtn); });
@@ -530,6 +590,15 @@
     var vrPanel = WW && WW.visaRemotePanel(job);
     if (vrPanel) body.appendChild(section("Visa sponsorship & remote scope", vrPanel));
 
+    if (!APPLIED_MODE && allMode() && users.length > 1 && saved.user_scores) {
+      var block = usersBlock(saved);
+      if (block.childNodes.length) {
+        body.appendChild(section("Who it suits", block));
+        var shown = bestUser(saved);
+        if (shown) body.appendChild(el("p", "sj-review-note", "The analysis below is " + userName(shown) +
+          "'s (best score). Pick a person above to see theirs."));
+      }
+    }
     var explanation = saved.explanation || (llm && llm.explanation);
     if (explanation) body.appendChild(section("Why it matches", el("p", "sj-explanation", explanation)));
     var breakdown = saved.score_breakdown || null;
@@ -574,7 +643,10 @@
       // flagged — and sorted last — the next time the list is scanned.
       function markApplied(e) {
         if (e.type === "auxclick" && e.button !== 1) return;
-        if (!APPLIED_MODE && saved.status !== "applied") setStatus(saved, card, "applied");
+        if (APPLIED_MODE || saved.status === "applied") return;
+        // All view: only when exactly one user can be meant.
+        var who = allMode() ? (suitableUsers(saved).length === 1 ? suitableUsers(saved)[0] : null) : currentUser();
+        if (who && (allMode() ? statusOf(saved, who) : saved.status) !== "applied") setStatus(saved, card, "applied", who);
       }
       apply.addEventListener("click", markApplied);
       apply.addEventListener("auxclick", markApplied);
@@ -588,21 +660,36 @@
     return body;
   }
 
-  function statusSelect(saved) {
+  function statusSelect(saved, userId) {
     var select = el("select", "job-filter-input sj-status");
-    select.setAttribute("aria-label", "Status for " + ((saved.job || {}).title || "job"));
+    select.dataset.user = userId;
+    select.setAttribute("aria-label", userName(userId) + "'s status for " + ((saved.job || {}).title || "job"));
     statuses.forEach(function (st) {
       var opt = el("option", null, STATUS_LABELS[st] || titleCase(st));
       opt.value = st;
       select.appendChild(opt);
     });
-    select.value = saved.status || "new";
+    select.value = allMode() ? statusOf(saved, userId) : saved.status || "new";
     select.addEventListener("click", function (e) { e.stopPropagation(); });
     select.addEventListener("keydown", function (e) { e.stopPropagation(); });
     select.addEventListener("change", function () {
-      setStatus(saved, select.closest(".sj-job"), select.value);
+      setStatus(saved, select.closest(".sj-job"), select.value, userId);
     });
     return select;
+  }
+
+  /** One status dropdown for the selected user; in the All view one per suitable user. */
+  function statusControls(saved) {
+    if (!allMode()) return [statusSelect(saved, currentUser())];
+    var ids = suitableUsers(saved);
+    if (!ids.length && users.length) ids = [users[0].id];
+    return ids.map(function (u) {
+      var wrap = el("label", "sj-user-status");
+      if (users.length > 1) wrap.appendChild(el("span", "sj-review-tag", userLabel(u)));
+      wrap.appendChild(statusSelect(saved, u));
+      wrap.addEventListener("click", function (e) { e.stopPropagation(); });
+      return wrap;
+    });
   }
 
   function appliedLabel(saved) {
@@ -616,8 +703,9 @@
     var applied = saved.status === "applied";
     // Every job on the Applied Jobs page is applied: no need to dim them.
     card.classList.toggle("sj-job--applied", applied && !APPLIED_MODE);
-    var select = card.querySelector(".sj-status");
-    if (select) select.value = saved.status || "new";
+    card.querySelectorAll(".sj-status").forEach(function (select) {
+      select.value = allMode() ? statusOf(saved, select.dataset.user) : saved.status || "new";
+    });
     var badge = card.querySelector(".sj-applied");
     if (applied) {
       if (!badge) {
@@ -629,6 +717,60 @@
     } else if (badge) {
       badge.remove();
     }
+  }
+
+  /** Who the job suits (is_suitable) and, in the All view, every user's score. */
+  /** The user whose analysis is at the top level: best-scoring suitable user. */
+  function bestUser(saved) {
+    var scores = saved.user_scores || {};
+    var pool = (saved.suitable_for || []).length ? saved.suitable_for : Object.keys(scores);
+    var best = null;
+    pool.forEach(function (u) {
+      if (scores[u] && (best === null || Number(scores[u].match_score) > Number(scores[best].match_score))) best = u;
+    });
+    return best;
+  }
+
+  function suitabilityBadges(saved) {
+    var out = [];
+    if (users.length < 2) return out;
+    if (APPLIED_MODE) {
+      if (allMode() && saved.user_id) out.push(el("span", "sj-pill sj-pill--user", "Applied by " + (saved.user_label || userLabel(saved.user_id))));
+      return out;
+    }
+    if (saved.is_suitable) {
+      var pill = el("span", "sj-pill sj-pill--suit", saved.is_suitable === "ALL" ? "Suits all" : "Suits " + saved.is_suitable);
+      pill.title = "is_suitable: " + saved.is_suitable;
+      out.push(pill);
+    }
+    if (allMode()) {
+      var scores = saved.user_scores || {};
+      users.forEach(function (u) {
+        var m = scores[u.id];
+        if (!m) return;
+        var chip = el("span", "sj-pill sj-pill--userscore" + (m.suitable ? "" : " sj-pill--unsuitable"),
+          u.label + " " + Math.round(Number(m.match_score) || 0));
+        chip.title = u.name + ": " + (m.suitable ? "suitable" : "not suitable — " + (m.reason || ""));
+        out.push(chip);
+      });
+    }
+    return out;
+  }
+
+  /** All view: each user's score and why the job does or doesn't suit them. */
+  function usersBlock(saved) {
+    var ul = el("ul", "sj-points");
+    var scores = saved.user_scores || {};
+    users.forEach(function (u) {
+      var m = scores[u.id];
+      if (!m) return;
+      var li = el("li");
+      li.appendChild(el("span", "sj-verdict sj-verdict--" + (m.suitable ? "met" : "missing"), m.suitable ? "Suitable" : "Not suitable"));
+      li.appendChild(document.createTextNode(" " + u.name + " — score " + Math.round(Number(m.match_score) || 0) +
+        (m.suitable ? "" : (m.reason ? " (" + m.reason + ")" : ""))));
+      ul.appendChild(li);
+    });
+    return ul;
   }
 
   function renderCard(saved) {
@@ -668,6 +810,7 @@
       titleRow.appendChild(el("span", "rj-badge rj-badge--eval rj-banner--" + a.final_verdict,
         "Evaluated: " + (FINAL_VERDICT_LABELS[a.final_verdict] || titleCase(a.final_verdict))));
     }
+    suitabilityBadges(saved).forEach(function (b) { titleRow.appendChild(b); });
     var wwBadge = WW && WW.badge(job);
     if (wwBadge) titleRow.appendChild(wwBadge);
     (WW ? WW.visaRemoteBadges(job) : []).forEach(function (b) { titleRow.appendChild(b); });
@@ -682,7 +825,7 @@
 
     var side = el("div", "sj-job__side");
     side.appendChild(el("span", "sj-pill", RECOMMENDATION_LABELS[rec] || titleCase(rec)));
-    if (!APPLIED_MODE) side.appendChild(statusSelect(saved));
+    if (!APPLIED_MODE) statusControls(saved).forEach(function (node) { side.appendChild(node); });
     else side.appendChild(rejectButton(saved, card, "btn btn--ghost rj-head-btn"));
     side.appendChild(el("span", "sj-job__chev", "›"));
     head.appendChild(side);
@@ -744,16 +887,21 @@
   }
 
   function apiUrl(saved, suffix) {
-    return MODE.api + "/" + encodeURIComponent(saved.saved_key) + (suffix || "");
+    // Applied jobs are one record per user: keyed by applied_key ("<user>|<saved key>").
+    var key = APPLIED_MODE ? saved.applied_key || saved.saved_key : saved.saved_key;
+    return MODE.api + "/" + encodeURIComponent(key) + (suffix || "");
   }
 
-  function setStatus(saved, card, next) {
-    var select = card && card.querySelector(".sj-status");
+  /** Set ``userId``'s status (default: the selected user). */
+  function setStatus(saved, card, next, userId) {
+    userId = userId || (allMode() ? null : currentUser());
+    if (!userId) return Promise.resolve();
+    var select = card && card.querySelector('.sj-status[data-user="' + userId + '"]');
     if (select) select.disabled = true;
     return fetch(apiUrl(saved, "/status"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status: next }),
+      body: JSON.stringify({ status: next, user: userId }),
     })
       .then(function (r) {
         return r.json().then(function (d) {
@@ -762,8 +910,16 @@
         });
       })
       .then(function (d) {
-        saved.status = d.status;
-        saved.applied_at = d.applied_at || null;
+        saved.status_by_user = d.status_by_user || saved.status_by_user || {};
+        saved.applied_at_by_user = d.applied_at_by_user || saved.applied_at_by_user || {};
+        if (allMode()) {
+          saved.status = combinedStatus(saved);
+          var stamps = suitableUsers(saved).map(function (u) { return saved.applied_at_by_user[u]; }).filter(Boolean).sort();
+          saved.applied_at = stamps.length ? stamps[stamps.length - 1] : null;
+        } else {
+          saved.status = d.status;
+          saved.applied_at = d.applied_at || null;
+        }
         showError("");
         renderStats(applyFilters().length);
       })
@@ -853,9 +1009,10 @@
 
   function removeAll(button) {
     var n = allJobs.length;
-    if (!window.confirm("Remove all " + n + " " + MODE.noun + "? This cannot be undone.")) return;
+    var whose = APPLIED_MODE && !allMode() ? " of " + userName(currentUser()) : "";
+    if (!window.confirm("Remove all " + n + " " + MODE.noun + whose + "? This cannot be undone.")) return;
     button.disabled = true;
-    fetch(MODE.api, { method: "DELETE" })
+    fetch(APPLIED_MODE && !allMode() ? MODE.api + "?user=" + encodeURIComponent(currentUser()) : MODE.api, { method: "DELETE" })
       .then(function (r) { return r.json().then(function (d) { if (!r.ok || !d.ok) throw new Error(d.error || r.statusText); }); })
       .then(function () {
         allJobs = [];
@@ -869,15 +1026,18 @@
   }
 
   function load() {
+    els.list.textContent = "";
     els.list.appendChild(el("div", "sj-empty glass", "Loading " + MODE.noun + "…"));
-    fetch(MODE.api)
+    fetch(MODE.api + "?user=" + encodeURIComponent(currentUser()))
       .then(function (r) { return r.json(); })
       .then(function (data) {
         if (!data.ok) throw new Error(data.error || "request failed");
         allJobs = data.jobs || [];
         var sources = {};
         allJobs.forEach(function (s) { if ((s.job || {}).source) sources[s.job.source] = true; });
-        fillSelect(els.source, Object.keys(sources).sort(), titleCase);
+        var chosen = els.source.value;
+        fillSelect(els.source, Object.keys(sources).sort(), titleCase, true);
+        if (chosen && sources[chosen]) els.source.value = chosen;
         render();
       })
       .catch(function (err) {
@@ -886,6 +1046,17 @@
       });
   }
 
+  if (els.user) {
+    var fromUrl = new URLSearchParams(window.location.search).get("user");
+    if (fromUrl && (fromUrl === "all" || USER_BY_ID[fromUrl])) els.user.value = fromUrl;
+    els.user.addEventListener("change", function () {
+      var url = new URL(window.location.href);
+      if (currentUser() === "all") url.searchParams.delete("user");
+      else url.searchParams.set("user", currentUser());
+      window.history.replaceState(null, "", url.toString());
+      load();
+    });
+  }
   if (els.status) fillSelect(els.status, statuses, function (st) { return STATUS_LABELS[st] || titleCase(st); });
   var debounce;
   els.search.addEventListener("input", function () {

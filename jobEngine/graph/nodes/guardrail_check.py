@@ -10,8 +10,8 @@ import logging
 from typing import Any
 
 from ...guardrails.output_guardrails import evaluate_matched_job
+from ...matching.multi_user import candidates_from_state
 from ...models.job import MatchedJob
-from ...models.profile import CandidateProfile
 
 logger = logging.getLogger(__name__)
 
@@ -19,7 +19,8 @@ _HARD_CHECKS = {"required_fields_present", "no_candidate_pii_leak", "no_secrets_
 
 
 async def guardrail_check_node(state: dict[str, Any]) -> dict[str, Any]:
-    profile = CandidateProfile.model_validate(state.get("candidate_profile") or {})
+    # Checked against every user's profile: one user's PII must not leak in any user's text.
+    candidates = candidates_from_state(state)
     matched_jobs = state.get("matched_jobs") or []
 
     kept: list[dict[str, Any]] = []
@@ -28,10 +29,11 @@ async def guardrail_check_node(state: dict[str, Any]) -> dict[str, Any]:
 
     for job_dict in matched_jobs:
         matched = MatchedJob.model_validate(job_dict)
-        result = evaluate_matched_job(matched, profile=profile)
-        guardrail_results.append(result.model_dump(mode="json"))
+        results = [evaluate_matched_job(matched, profile=c.profile) for c in candidates]
+        # The first user's result is kept for the report; hard failures count from any user.
+        guardrail_results.append(results[0].model_dump(mode="json"))
 
-        hard_failed = [c for c in result.failed_checks if c.name in _HARD_CHECKS]
+        hard_failed = [c for r in results for c in r.failed_checks if c.name in _HARD_CHECKS]
         if hard_failed:
             dropped += 1
             logger.warning(

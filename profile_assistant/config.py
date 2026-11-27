@@ -114,7 +114,7 @@ def load_settings() -> ProfileAssistantSettings:
         answer_model=_env_str("PA_ANSWER_MODEL", "gpt-4o-mini"),
         critic_model=_env_str("PA_CRITIC_MODEL", "gpt-4o"),
         profile_path=_resolve_path(_env_str("PA_PROFILE_PATH", "profile_assistant/data/profile.json")),
-        extra_profile_paths=_env_paths("PA_EXTRA_PROFILE_PATHS", "Profile/Profile.pdf"),
+        extra_profile_paths=_env_paths("PA_EXTRA_PROFILE_PATHS", "Profile/SeniorFullStackAIEngineer.pdf"),
         redact_contact_details=_env_bool("PA_REDACT_CONTACT_DETAILS", True),
         max_revisions=_env_int("PA_MAX_REVISIONS", 2, minimum=0),
         request_timeout=_env_float("PA_REQUEST_TIMEOUT", 30.0, minimum=1.0),
